@@ -49,6 +49,15 @@ namespace NineKingsCombatLog
 
         public static long Id(Entity e) => e == null ? 0 : e._data.id;
 
+        /// <summary>Same rule as the game's nearest/random target pickers: in the job list, alive, not ignored/invisible/disposed.</summary>
+        public static bool Targetable(Troop t, TroopJobFlags f) =>
+            t.indexInTroopsList != -1 && (f & (TroopJobFlags.IsAlive | TroopJobFlags.IgnoredByEnemies | TroopJobFlags.InvisibleForEnemies | TroopJobFlags.Disposed)) == TroopJobFlags.IsAlive;
+
+        public static string AreaName(Entity e)
+        {
+            try { return e.Area != null ? e.Area.name : null; } catch { return null; }
+        }
+
         public static void Take(string reason)
         {
             if (Wave.Data == null) return;
@@ -67,6 +76,7 @@ namespace NineKingsCombatLog
             begin.Write();
 
             int liveA = 0, liveE = 0, countedE = 0, countedA = 0, nonFinite = 0, hugeSpeed = 0, idleA = 0, idleE = 0;
+            int countedUntargetableE = 0, lockedOnNonFinite = 0;
             foreach (var t in all)
             {
                 if (t == null) continue;
@@ -98,11 +108,18 @@ namespace NineKingsCombatLog
                         .V("pos", t.Position).V("tpos", tp)
                         .V("target", (Vector3)t._data.targetPosition)
                         .I("atkId", Id(t.m_AttackEntity))
-                        .S("atkCls", t.m_AttackEntity != null ? t.m_AttackEntity.GetType().Name : null);
+                        .S("atkCls", t.m_AttackEntity != null ? t.m_AttackEntity.GetType().Name : null)
+                        .B("atkPosFinite", t.m_AttackEntity == null || Finite(t.m_AttackEntity.Position))
+                        .B("posFinite", Finite(t.Position) && Finite(tp))
+                        .B("targetable", Targetable(t, f))
+                        .B("randomPicker", t is Thief || t is Elf)
+                        .S("plot", AreaName(t));
                     j.Write();
 
                     if (alive)
                     {
+                        if (t.m_AttackEntity != null && !Finite(t.m_AttackEntity.Position)) lockedOnNonFinite++;
+                        if (t.IsEnemy && !(t is Sporeling) && (!Targetable(t, f) || !Finite(t.Position))) countedUntargetableE++;
                         if (t.IsEnemy) { liveE++; if (CountedOnDeath(f) && !(t is Sporeling)) countedE++; if ((f & TroopJobFlags.HasAttackEntity) == 0) idleE++; }
                         else { liveA++; if (CountedOnDeath(f) && !(t is Sporeling)) countedA += 1 + t.clusterSize; if ((f & TroopJobFlags.HasAttackEntity) == 0) idleA++; }
                         if (!Finite(t.Position) || !Finite(tp)) nonFinite++;
@@ -122,6 +139,7 @@ namespace NineKingsCombatLog
                 .I("AlliesAlive", Wave.AlliesAlive).I("EnemiesAlive", Wave.EnemiesAlive)
                 .I("idleAllies", idleA).I("idleEnemies", idleE)
                 .I("nonFinitePos", nonFinite).I("speedAboveFloatMax", hugeSpeed)
+                .I("enemiesUnreachable", countedUntargetableE).I("lockedOnNonFiniteTarget", lockedOnNonFinite)
                 .Write();
             Log.Flush();
         }

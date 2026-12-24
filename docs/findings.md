@@ -62,6 +62,31 @@ Class, method and field names, and formulas only. No decompiled code.
 - Counter drift: the counter and the number of live enemies disagree.
 - Frame-rate starvation.
 
+### Follow-up checks (Greed Rebellion stall, Year 89: bar "6 | +999", Leech army idle)
+- **The bar.** `GameplayUI_BattleBar.UpdateBars_Internal` shows `EnemiesAlive | TotalEnemies`. Either number is prefixed with "+" when it equals `WaveOptions.MaxUnits`. So "6 | +999" means 6 enemies are still counted alive, out of a wave capped at 999 enemies. It has nothing to do with Reactor troops.
+- **Leech** (`Core.Entities.Leech`) is an ordinary troop in battle:
+  - It targets with `GetNearestEnemy(..., randomizer 7)` → melee priority, and moves with the standard movement job.
+  - Its only special code is `WaveBeginOnceEffect`. At wave start it takes `min(1, StealPercentagePerLevel × level)` of each adjacent plot's displayed HP and damage, through area boosts. It adds that amount to its own plot as a flat boost, and clears a non-castle neighbour whose HP drops below 1.
+  - Plot troops keep their walk speed capped (`EntityData.walkSpeed` is clamped to `WaveOptions.WalkSpeedCap` unless `disableCaps`) and their HP capped at 1e9. The Leech's popup "Move Speed 1E+300" is display only, so Leeches can't be thrown to NaN themselves.
+  - Like every player troop in single player, a Leech with no target stands still.
+- **The cloud session's theory holds in the Mac 1.0.5 code.**
+  1. `Reactor.ApplyReactorStats` passes the displayed `WalkSpeed` with `disableCaps: true`. The walk-speed cap becomes `double.MaxValue`, so the speed is limited only by SafeMath's 1e300.
+  2. `EntityJobData.speed` is a double. `TroopMovementJob.Execute` multiplies `DeltaTime × (float)speed × direction`. (float)1e300 = +∞, and +∞ × the zero z component = NaN.
+     - The overshoot test `num <= lengthsq(step)` is then false, so the position becomes non-finite on the first walking frame.
+     - The troop stays alive and counted. It never dies, so it holds one of the 999 `Reactor.SpawnedTroops` slots for good.
+  3. The nearest-target search (`GetNearestHelper_Search`) keeps a candidate only when `distance < best`. A NaN distance never passes, so NaN troops are never picked by nearest searches.
+     - `GetNearestHelper.GetRandomEnemy`, through `GetNearestHelper_Random.IsEligible`, checks only flags and the job index, not position.
+     - **Thief** and **Elf** use `GetRandomEnemy(!IsEnemy, EntityRange.Range)`, so they can lock onto a NaN troop.
+     - Thief's teleport test (`magnitude <= teleportDistance`) is false with NaN. The Thief then walks toward a NaN target position and becomes non-finite itself.
+     - `IsEnemyOnAttackRange` (`dx² + dy² <= stopDistance²`) is false with NaN, so it never attacks. A target is dropped only when it dies or is disposed, so the lock is permanent.
+  4. Those enemies stay counted in `EnemiesAlive` but can't be reached. Player troops with no target stand still, and enemies don't march on the castle while `AlliesAlive > 0`. Only the stalemate ticks end the battle, about 882 s of game time after the stalemate starts, for ≤ 1e9-HP enemies.
+  5. Correction to point 5 of the theory: "+999" is the enemy total at the MaxUnits cap, not allied Reactor troops.
+- **The logger now records it directly:**
+  - per unit: `posFinite`, `atkPosFinite`, `targetable` (the game's picker rule), `randomPicker` (Thief/Elf), `plot`, walk and job speed, target id and class;
+  - per second: `nonFiniteA/E/Reactor`, `thiefElf`, `lockedOnNonFiniteTarget`;
+  - per snapshot: `enemiesUnreachable`;
+  - per battle: the Reactor's displayed walk speed (`reactor.dispWalk`).
+
 ## B. From captured logs
 
 *(Filled in after the first stalled-fight capture.)*

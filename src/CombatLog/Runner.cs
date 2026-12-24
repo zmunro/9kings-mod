@@ -87,6 +87,7 @@ namespace NineKingsCombatLog
         private void Sample(float span)
         {
             int liveA = 0, liveE = 0, idleA = 0, idleE = 0, nonFinite = 0, hugeSpeed = 0, reactorAlive = 0, reactorIdle = 0, notInJob = 0;
+            int nonFiniteA = 0, nonFiniteE = 0, nonFiniteReactor = 0, randomPickers = 0, lockedOnNonFinite = 0;
             float minXA = float.PositiveInfinity, maxXA = float.NegativeInfinity, minXE = float.PositiveInfinity, maxXE = float.NegativeInfinity;
             var list = Wave.Entities;
             if (list != null)
@@ -101,7 +102,10 @@ namespace NineKingsCombatLog
                     bool idle = (f & TroopJobFlags.HasAttackEntity) == 0;
                     var p = t.Position;
                     bool finite = Snapshot.Finite(p);
-                    if (!finite) nonFinite++;
+                    if (!finite) { nonFinite++; if (t.IsEnemy) nonFiniteE++; else { nonFiniteA++; if (Battle.IsReactorTroop(t)) nonFiniteReactor++; } }
+                    if (t is Thief || t is Elf) randomPickers++;
+                    var tgt = t.m_AttackEntity;
+                    if (tgt != null && !Snapshot.Finite(tgt.Position)) lockedOnNonFinite++;
                     if (t.indexInTroopsList < 0) notInJob++;
                     double sp = t._data.speed;
                     try { sp = t.Data.speed; } catch { }
@@ -127,7 +131,9 @@ namespace NineKingsCombatLog
              .I("nValid", Wave.ValidTroops?.Count ?? -1)
              .I("liveA", liveA).I("liveE", liveE).I("idleA", idleA).I("idleE", idleE)
              .I("reactorAlive", reactorAlive).I("reactorIdle", reactorIdle).I("reactorSpawnedStatic", Reactor.SpawnedTroops)
-             .I("nonFinitePos", nonFinite).I("speedAboveFloatMax", hugeSpeed).I("notInJob", notInJob)
+             .I("nonFinitePos", nonFinite).I("nonFiniteA", nonFiniteA).I("nonFiniteE", nonFiniteE).I("nonFiniteReactor", nonFiniteReactor)
+             .I("thiefElf", randomPickers).I("lockedOnNonFiniteTarget", lockedOnNonFinite)
+             .I("speedAboveFloatMax", hugeSpeed).I("notInJob", notInJob)
              .D("minXA", minXA).D("maxXA", maxXA).D("minXE", minXE).D("maxXE", maxXE);
             Stats.Sec.WriteTo(j);
             j.Write();
