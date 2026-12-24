@@ -1,0 +1,171 @@
+using System;
+using Core;
+using Core.Entities;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace NineKingsCombatLog
+{
+    /// <summary>Per-frame driver: snapshot hotkey, one sample line per real second during battles, focus events, overlay.</summary>
+    internal sealed class Runner : MonoBehaviour
+    {
+        private float _nextSample;
+        private int _frames;
+        private float _maxDt, _maxUnscaledDt;
+        private bool _legacyInputBroken;
+        private Key _key = Key.F8;
+        private string _status = "";
+        private float _statusUntil;
+
+        private void Start()
+        {
+            if (Enum.TryParse(Plugin.SnapshotKey.Value.ToString(), out Key k)) _key = k;
+        }
+
+        private bool SnapshotPressed()
+        {
+            try
+            {
+                var kb = Keyboard.current;
+                if (kb != null) return kb[_key].wasPressedThisFrame;
+            }
+            catch { }
+            if (_legacyInputBroken) return false;
+            try { return UnityEngine.Input.GetKeyDown(Plugin.SnapshotKey.Value); }
+            catch { _legacyInputBroken = true; return false; }
+        }
+
+        private void Update()
+        {
+            try
+            {
+                _frames++;
+                if (Time.deltaTime > _maxDt) _maxDt = Time.deltaTime;
+                if (Time.unscaledDeltaTime > _maxUnscaledDt) _maxUnscaledDt = Time.unscaledDeltaTime;
+
+                if (SnapshotPressed())
+                {
+                    Snapshot.Take("hotkey");
+                    Flash("Snapshot written (" + Log.Lines + " lines)");
+                }
+
+                if (Wave.Data != null && Wave.Data.IsMultiplayer)
+                {
+                    // Should be impossible with the start blocked; refuse to log anything if it happens.
+                    if (Log.Enabled)
+                    {
+                        new J("multiplayer_detected").Write();
+                        Log.Flush();
+                        Log.Enabled = false;
+                        Plugin.Logger.LogWarning("Multiplayer run detected: combat logging stopped.");
+                    }
+                    return;
+                }
+
+                float now = Time.realtimeSinceStartup;
+                if (now >= _nextSample)
+                {
+                    float span = now - (_nextSample - 1f);
+                    _nextSample = now + 1f;
+                    if (Battle.Active) Sample(span);
+                    _frames = 0;
+                    _maxDt = _maxUnscaledDt = 0f;
+                    Stats.Sec.Reset();
+                    Log.Flush();
+                }
+
+                if (Battle.Active && Wave.Data != null && Wave.Data.StalemateActive && Plugin.StalemateSnapshotEvery.Value > 0f
+                    && Battle.LastStalemateSnapshot >= 0f && Time.time - Battle.LastStalemateSnapshot >= Plugin.StalemateSnapshotEvery.Value)
+                {
+                    Battle.LastStalemateSnapshot = Time.time;
+                    Snapshot.Take("stalemate_periodic");
+                }
+            }
+            catch (Exception e) { Plugin.Once("runner", e); }
+        }
+
+        private void Sample(float span)
+        {
+            int liveA = 0, liveE = 0, idleA = 0, idleE = 0, nonFinite = 0, hugeSpeed = 0, reactorAlive = 0, reactorIdle = 0, notInJob = 0;
+            float minXA = float.PositiveInfinity, maxXA = float.NegativeInfinity, minXE = float.PositiveInfinity, maxXE = float.NegativeInfinity;
+            var list = Wave.Entities;
+            if (list != null)
+            {
+                for (int i = 0; i < list.Count; i++)
+                {
+                    var t = list[i];
+                    if (t == null) continue;
+                    var f = Snapshot.SafeFlags(t);
+                    if ((f & (TroopJobFlags.IsAlive | TroopJobFlags.Disposed)) != TroopJobFlags.IsAlive) continue;
+                    if (t is Sporeling) continue; // never counted in AlliesAlive/EnemiesAlive
+                    bool idle = (f & TroopJobFlags.HasAttackEntity) == 0;
+                    var p = t.Position;
+                    bool finite = Snapshot.Finite(p);
+                    if (!finite) nonFinite++;
+                    if (t.indexInTroopsList < 0) notInJob++;
+                    double sp = t._data.speed;
+                    try { sp = t.Data.speed; } catch { }
+                    if (sp > Snapshot.FloatMax) hugeSpeed++;
+                    if (t.IsEnemy)
+                    {
+                        liveE++; if (idle) idleE++;
+                        if (finite) { if (p.x < minXE) minXE = p.x; if (p.x > maxXE) maxXE = p.x; }
+                    }
+                    else
+                    {
+                        liveA++; if (idle) idleA++;
+                        if (finite) { if (p.x < minXA) minXA = p.x; if (p.x > maxXA) maxXA = p.x; }
+                        if (Battle.IsReactorTroop(t)) { reactorAlive++; if (idle) reactorIdle++; }
+                    }
+                }
+            }
+
+            var j = new J("sec");
+            Battle.WriteContext(j);
+            j.D("fps", span > 0 ? _frames / span : 0).D("maxDt", _maxDt).D("maxUnscaledDt", _maxUnscaledDt).B("focused", Application.isFocused)
+             .I("nEntities", list?.Count ?? -1).I("nAllies", Wave.Allies?.Count ?? -1).I("nEnemies", Wave.Enemies?.Count ?? -1)
+             .I("nValid", Wave.ValidTroops?.Count ?? -1)
+             .I("liveA", liveA).I("liveE", liveE).I("idleA", idleA).I("idleE", idleE)
+             .I("reactorAlive", reactorAlive).I("reactorIdle", reactorIdle).I("reactorSpawnedStatic", Reactor.SpawnedTroops)
+             .I("nonFinitePos", nonFinite).I("speedAboveFloatMax", hugeSpeed).I("notInJob", notInJob)
+             .D("minXA", minXA).D("maxXA", maxXA).D("minXE", minXE).D("maxXE", maxXE);
+            Stats.Sec.WriteTo(j);
+            j.Write();
+        }
+
+        private void OnApplicationFocus(bool focus)
+        {
+            new J("focus").B("focused", focus).I("battle", Battle.Id).B("battleActive", Battle.Active).Write();
+            Log.Flush();
+        }
+
+        private void OnApplicationPause(bool pause)
+        {
+            new J("pause").B("paused", pause).I("battle", Battle.Id).Write();
+            Log.Flush();
+        }
+
+        private void OnApplicationQuit()
+        {
+            if (Battle.Active) Battle.End("quit");
+            new J("quit").Write();
+            Log.Close();
+        }
+
+        private void Flash(string s)
+        {
+            _status = s;
+            _statusUntil = Time.realtimeSinceStartup + 3f;
+        }
+
+        private void OnGUI()
+        {
+            if (!Plugin.ShowOverlay.Value) return;
+            string text = "Combat logger " + Plugin.Version + " | " + Plugin.SnapshotKey.Value + ": snapshot | multiplayer blocked";
+            if (Plugin.PatchFailures.Count > 0) text += " | " + Plugin.PatchFailures.Count + " hook(s) failed";
+            if (Time.realtimeSinceStartup < _statusUntil) text += " | " + _status;
+            if (Time.realtimeSinceStartup - Blocked.LastTime < 10f) text = "Multiplayer is disabled while the combat logger is installed. " + text;
+            GUI.Label(new Rect(8, 4, 1200, 22), text);
+        }
+    }
+}

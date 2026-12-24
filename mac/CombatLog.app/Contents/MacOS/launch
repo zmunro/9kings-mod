@@ -1,0 +1,6 @@
+#!/bin/sh
+# Steam's launch option points at this bundle. Steam runs a plain script launch option as x86_64
+# (Rosetta), but opens an app bundle natively, so the game starts as arm64 on Apple Silicon.
+# All the work is done by combatlog-run.sh beside the bundle.
+dir=$(cd "$(dirname "$0")/../../.." && pwd -P)
+exec "$dir/combatlog-run.sh" "$@"

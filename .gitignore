@@ -1,0 +1,14 @@
+# Never commit game code or decompiled output
+decompiled/
+refs/
+*.dll
+!/nothing.dll
+bin/
+obj/
+build/
+dist/
+vendor/
+*.log
+*.jsonl
+.DS_Store
+Directory.Build.props.user

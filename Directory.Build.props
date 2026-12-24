@@ -1,0 +1,10 @@
+<Project>
+  <!-- Where the game's managed assemblies and BepInEx come from. Nothing is ever copied into the
+       game folder by a build. Override on the command line: dotnet build -p:GameDir=/path/to/9\ Kings -->
+  <PropertyGroup>
+    <RepoRoot>$(MSBuildThisFileDirectory)</RepoRoot>
+    <GameDir Condition="'$(GameDir)' == ''">$(HOME)/Library/Application Support/Steam/steamapps/common/9 Kings</GameDir>
+    <ManagedDir Condition="'$(ManagedDir)' == ''">$(GameDir)/9Kings.app/Contents/Resources/Data/Managed</ManagedDir>
+    <BepInExCoreDir Condition="'$(BepInExCoreDir)' == ''">$(RepoRoot)vendor/bepinex/BepInEx/core</BepInExCoreDir>
+  </PropertyGroup>
+</Project>
