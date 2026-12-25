@@ -163,11 +163,14 @@ namespace NineKingsCombatLog
         internal static readonly System.Collections.Generic.List<Entity> Authors = new System.Collections.Generic.List<Entity>();
         internal static readonly System.Collections.Generic.List<string> AuthorTags = new System.Collections.Generic.List<string>();
 
-        static void Prefix(Entity __instance, Entity author, out HitState __state)
+        static void Prefix(Entity __instance, Entity author, HitEffectColor? hitEffectCustomColor, out HitState __state)
         {
             // Some attacks (Hourglass blast, Exploder explosion and self-destruct) pass no author: use the attack in progress.
             Authors.Add(author ?? AttackSource.Current);
-            AuthorTags.Add(author == null ? AttackSource.CurrentTag : null);
+            // Poison (venom) and freeze ticks have no author and no record of who applied them: label them by type.
+            string dot = author == null && AttackSource.Current == null && hitEffectCustomColor.HasValue
+                ? (hitEffectCustomColor.Value == HitEffectColor.Poison ? "venom" : hitEffectCustomColor.Value == HitEffectColor.Freeze ? "freeze" : null) : null;
+            AuthorTags.Add(author == null ? (AttackSource.CurrentTag ?? dot) : null);
             __state.Hp = __instance.CurrentHP;
             __state.Coat = __instance.PlayData != null ? __instance.PlayData.steelCoatPower : 0;
             __state.Alive = (__instance._data.flags & (TroopJobFlags.IsAlive | TroopJobFlags.Disposed)) == TroopJobFlags.IsAlive;
@@ -334,7 +337,7 @@ namespace NineKingsCombatLog
                 {
                     path = CallPath();
                     string tag = P_EntityDamage.AuthorTags.Count > 0 ? P_EntityDamage.AuthorTags[P_EntityDamage.AuthorTags.Count - 1] : null;
-                    killer = viaHit ? (tag != null ? tag + ":unknown-author" : "hit:no-author") : "path:" + path;
+                    killer = viaHit ? (tag == "venom" || tag == "freeze" ? tag + " tick" : tag != null ? tag + ":unknown-author" : "hit:no-author") : "path:" + path;
                 }
                 if (troop.IsEnemy)
                 {

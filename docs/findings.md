@@ -140,3 +140,12 @@ From `hg_attack` lines in one run (battles 7–12, mostly 3x speed, attack delay
 - **First attack:** fires on the first update of the battle (0.1–0.15 s in) because the scheduled time is left over from the previous battle. In every battle it hit nothing; the first useful blast is the second, about 2.2 delays later.
 - **Catch-up:** attackCount was always 1 (no frames missed at these delays).
 - **Late game, previous run:** whole waves died in one frame 0.27–0.35 s in, which fits a first attack at about 0.1 s plus 2.2 × (1/9 s) ≈ 0.24 s at the 9-per-second floor. Not yet measured directly at the floor.
+
+## Hourglass at the 1/9 s floor, and Reactor troop attack delay (logger 0.7.6)
+
+Run of 2026-12-25 (battles 27–104, mostly 3x speed, Hourglass at attack delay 0.1111 s):
+
+- **Attack delay floor:** every logged Hourglass attack at the floor had `delay` = 0.1111 s (1/9), confirming the cap.
+- **Schedule:** after each attack the next one was scheduled 0.22–0.27 s ahead (2.0–2.4 delays), as the double advance predicts.
+- **Late-game battles:** the first attack fires on the battle's first update (about 0.05–0.1 s) and hits nothing. The second clears the wave. Its gap after the first was 0.25 s when frames were smooth. Battle start often brings one long frame (65–85 ms real, 0.2–0.25 game s at 3x). That pushed the clearing blast to 0.3–0.5 s, and when it fired more than one delay late, `attackCount` was 2, so that blast did double damage.
+- **Reactor troops:** all 199 sampled troops at full Reactor stats had attack delay 0.0100001 s = 1 / 99.999. The Reactor's displayed attack speed is 99.999, and its troops take 1 / that, so in practice they are limited to about 100 attacks per second. This contradicts "no attack-rate floor" in the caps write-up: there is no type floor, but the displayed speed they copy is capped at 99.999.
