@@ -42,15 +42,20 @@ A panel in the top-left corner shows what is being collected, updated once per r
 
 Between battles it shows a summary of the last battle.
 
-### Real stats in plot popups
+### Real stats card (replaces the plot popup)
 
-Plot popups show the numbers combat actually uses, in place of the game's own, with "(MAX)" where a cap applies. **F10** switches between real stats and the game's numbers (config `Display.RealPopupStats`, key `Keys.RealStatsKey`); hover the plot again to refresh. Display only: nothing in the game changes. The rules come from the [combat caps write-up](https://github.com/zmunro/9kings/blob/main/docs/combat-caps-technical.md):
+Hovering a plot shows a redesigned card instead of the game's popup, with the numbers combat actually uses. **F10** switches back to the game's popup (config `Display.RealPopupStats`, key `Keys.RealStatsKey`); hover again to refresh. While you drag a card onto a plot, the game's own popup (with its next-level preview) is shown instead. Display only: nothing in the game changes.
 
-- **Health:** per unit, capped at 1e9 for the whole bundle (so a bundle of k shows at most 1e9/k per unit). Reactor troops have no cap.
-- **Damage:** per hit, capped at 1e9 by the receiver. Troop bundles hit as one. Infinity skips the cap.
-- **Hits/second:** an estimate per game second. It uses the type's rate cap (31/s troops, 51/s buildings, 9/s Hourglass, none for Reactor troops), the double advance (about 1 hit per 2.2 attack delays), and your current frame rate, game speed and unit count (one attack per update; troops update every ceil(units / 700) frames). Castle shots use their own single-advance schedule. The double advance comes from the code and hasn't been measured in play yet.
-- **Move speed:** capped at the game's walk-speed cap. Reactor troops above float max (~3.4e38) show "NaN (BROKEN)", because their positions become NaN.
-- **Projectiles (Reactor):** rays per attack, plus Reactor troops alive out of the shared 999 cap.
+Layout: a header in the king's colour with the card icon, name, unit count and type; the description; a stats table (label, real value, and the limit in grey; red when the limit is reached); enchantments with stack counts; the level; and a footer with the frame rate, game speed and unit count used for the estimates.
+
+The rules come from the [combat caps write-up](https://github.com/zmunro/9kings/blob/main/docs/combat-caps-technical.md):
+
+- **HP / unit:** capped at 1e9 for the whole bundle (so a bundle of k shows at most 1e9/k per unit). Reactor troops have no cap. Not shown for buildings, which never lose HP.
+- **Damage / hit:** capped at 1e9 by the receiver. Troop bundles hit as one. Infinity skips the cap. **Crit hit** is shown when crits are possible.
+- **Hits / sec:** an estimate per game second. It uses the type's rate cap (31/s troops, 51/s buildings, 9/s Hourglass, none for Reactor troops), the double advance (about 1 hit per 2.2 attack delays), and your current frame rate, game speed and unit count (one attack per update; troops update every ceil(units / 700) frames). The limit shown is the most that unit type can reach right now. Castle shots use their own single-advance schedule. The double advance comes from the code and hasn't been measured in play yet.
+- **Move speed:** capped at the game's walk-speed cap. Reactor troops above float max (~3.4e38) show "BROKEN", because their positions become NaN.
+- **Reactor:** rays per attack, and troops alive out of the shared 999 cap.
+- **Crit chance**, **Stacks**, **Projectiles** and **Attack type** (melee or ranged) where they apply.
 
 ## Requirements
 
@@ -82,7 +87,7 @@ sh scripts/install.sh
    "/Users/<you>/Library/Application Support/Steam/steamapps/common/9 Kings/CombatLog.app" %command%
    ```
 
-5. Start the game from Steam. A small line at the top-left reads "Combat logger 0.5.0 | F8: snapshot | F10: popups real | multiplayer blocked", with the stats panel below it. `BepInEx/LogOutput.log` should contain `9 Kings Combat Logger 0.5.0 loaded`.
+5. Start the game from Steam. A small line at the top-left reads "Combat logger 0.6.0 | F8: snapshot | F10: popups real | multiplayer blocked", with the stats panel below it. `BepInEx/LogOutput.log` should contain `9 Kings Combat Logger 0.6.0 loaded`.
 
 **Why a launcher app?** Steam on Apple Silicon runs a shell-script launch option under Rosetta (x86_64). Steam opens an app bundle natively, so `CombatLog.app` starts the game as arm64 with BepInEx's Doorstop loader attached. Running natively matters here, because frame rate changes how combat plays out. The approach comes from [rashadnaqeeb/9kings-access](https://github.com/rashadnaqeeb/9kings-access) (MIT).
 

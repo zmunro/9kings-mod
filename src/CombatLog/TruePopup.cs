@@ -1,21 +1,19 @@
 using System;
-using System.Text.RegularExpressions;
+using System.Collections.Generic;
 using Core;
 using Core.Entities;
 using Core.Kingdoms;
 using Core.Popups;
 using HarmonyLib;
-using TMPro;
 using UnityEngine;
 
 namespace NineKingsCombatLog
 {
     /// <summary>
-    /// Display only: rewrites the plot popup's stat numbers to what combat actually uses.
-    /// Rules (see the 9kings docs, combat-caps-technical.md):
+    /// Display only. Works out the stats combat actually uses for the hovered plot and hands them to StatCard,
+    /// which draws a replacement popup. Rules (see the 9kings docs, combat-caps-technical.md):
     ///  - every hit is clamped to StrengthCap (1e9) by the receiver, unless it is +Infinity;
     ///  - combat max HP is clamped to HPCap (1e9) per unit or bundle, except Reactor troops (caps disabled);
-    ///  - buildings never lose HP;
     ///  - attack delay floors: 1/31 s troops, 1/51 s buildings, 1/9 s Hourglass; Reactor troops have none;
     ///  - the scheduler advances twice per attack (about 1/(2.2 d) hits per game second),
     ///    at most one attack per update; troops update every ceil(N / EntityUpdatesPerFrame) frames;
@@ -28,7 +26,22 @@ namespace NineKingsCombatLog
         public static KingdomArea LastArea;
         public static float Fps = 60f;
 
-        static readonly Regex FirstValue = new Regex("<color=#[0-9A-Fa-f]{6,8}>.*?</color>", RegexOptions.Singleline);
+        public sealed class Row
+        {
+            public string Label, Value, Cap;
+            public bool Warn;
+            public Row(string label, string value, string cap = null, bool warn = false) { Label = label; Value = value; Cap = cap; Warn = warn; }
+        }
+
+        public sealed class Model
+        {
+            public string Title, TypeLabel, Description, Level, Footer;
+            public long Count = -1;
+            public Sprite Icon;
+            public Color Theme, Highlight;
+            public readonly List<Row> Rows = new List<Row>();
+            public readonly List<KeyValuePair<Sprite, int>> Enchantments = new List<KeyValuePair<Sprite, int>>();
+        }
 
         static double Opt(string name, double fallback)
         {
@@ -44,7 +57,7 @@ namespace NineKingsCombatLog
             catch { return fallback; }
         }
 
-        static string N(double v)
+        public static string N(double v)
         {
             if (double.IsPositiveInfinity(v)) return "Infinity";
             if (double.IsNaN(v)) return "NaN";
@@ -54,20 +67,21 @@ namespace NineKingsCombatLog
             return v.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
         }
 
-        static void Set(TMP_Text t, string hex, string real, string tag = null)
-        {
-            if (t == null) return;
-            string val = "<color=#" + hex + ">" + real + (string.IsNullOrEmpty(tag) ? "" : " (" + tag + ")") + "</color>";
-            string text = t.text ?? "";
-            t.text = FirstValue.IsMatch(text) ? FirstValue.Replace(text, val.Replace("$", "$$"), 1) : text + " " + val;
-        }
-
         enum Kind { Troop, Reactor, Hourglass, Building, Castle }
 
-        public static void Apply(TerrainPopup popup, TerrainPopup.CreationArgs args)
+        static bool Shown(TerrainPopup popup, string field)
         {
-            var area = LastArea;
-            if (area == null || area.Placed == null || (object)args.cardType != (object)area.Placed) return;
+            try
+            {
+                var c = Traverse.Create(popup).Field(field).GetValue<Component>();
+                return c != null && c.gameObject.activeSelf;
+            }
+            catch { return true; }
+        }
+
+        public static Model Build(TerrainPopup popup, TerrainPopup.CreationArgs args, KingdomArea area)
+        {
+            if (area == null || area.Placed == null || (object)args.cardType != (object)area.Placed) return null;
 
             Entity first = null;
             try { first = area.GetFirstAlive(); } catch { }
@@ -78,8 +92,6 @@ namespace NineKingsCombatLog
             else if (first is Building || (first == null && !area.IsTroop)) kind = Kind.Building;
             else kind = Kind.Troop;
 
-            var tr = Traverse.Create(popup);
-            string hex = ColorUtility.ToHtmlStringRGB(args.tooltipHighlightColor);
             double strengthCap = Opt("StrengthCap", 1e9);
             double hpCap = Opt("HPCap", 1e9);
             double walkCap = Opt("WalkSpeedCap", double.MaxValue);
@@ -87,74 +99,123 @@ namespace NineKingsCombatLog
             int bundle = 1;
             try { if (first is Troop t0) bundle = t0.clusterSize + 1; } catch { }
 
-            // Health: per unit, after the cap (bundle cap shared by the bundle). Reactor troops: no cap.
-            var hpText = tr.Field("m_Health").GetValue<TMP_Text>();
-            if (hpText != null)
+            var m = new Model
+            {
+                Title = args.cardName,
+                Icon = args.cardIcon,
+                Theme = args.themeColor,
+                Highlight = args.tooltipHighlightColor,
+                Description = args.cardDescription,
+                TypeLabel = kind == Kind.Troop ? "Troop" : kind == Kind.Reactor ? "Reactor" : kind == Kind.Castle ? "Castle" : "Building",
+                Count = kind == Kind.Troop ? args.entityCount : -1,
+                Level = "Level " + args.level + (args.regressionCount != 0 ? "  (" + (args.regressionCount > 0 ? "+" : "") + args.regressionCount + ")" : "")
+            };
+
+            // Health: per unit, after the cap (shared by the bundle). Buildings never lose HP.
+            if (Shown(popup, "m_Health") && kind != Kind.Building && kind != Kind.Castle)
             {
                 double shown = args.health;
-                if (kind == Kind.Reactor) Set(hpText, hex, N(Math.Min(SafeSat(shown), 1e300)));
-                else if (kind == Kind.Troop)
+                if (kind == Kind.Reactor) m.Rows.Add(new Row("HP / troop", N(Math.Min(Sat(shown), 1e300)), "no cap"));
+                else
                 {
-                    bool capped = shown * bundle > hpCap;
-                    Set(hpText, hex, N(Math.Min(shown * bundle, hpCap) / bundle), capped ? "MAX" : null);
+                    bool capped = shown * bundle >= hpCap;
+                    m.Rows.Add(new Row(bundle > 1 ? "HP / unit (x" + bundle + ")" : "HP / unit", N(Math.Min(shown * bundle, hpCap) / bundle), N(hpCap / bundle), capped));
                 }
             }
 
             // Damage per hit, after the receiver's cap. Troop bundles hit as one.
-            var atkText = tr.Field("m_Attack").GetValue<TMP_Text>();
-            if (atkText != null)
+            double rawHit = 0;
+            if (Shown(popup, "m_Attack"))
             {
                 double shown = args.attackStrength;
-                if (double.IsPositiveInfinity(shown)) Set(atkText, hex, "Infinity");
+                if (double.IsPositiveInfinity(shown)) m.Rows.Add(new Row("Damage / hit", "Infinity", "skips cap"));
                 else
                 {
-                    double raw = shown * (kind == Kind.Troop ? bundle : 1);
-                    Set(atkText, hex, N(Math.Min(raw, strengthCap)), raw >= strengthCap ? "MAX" : null);
+                    rawHit = shown * (kind == Kind.Troop ? bundle : 1);
+                    m.Rows.Add(new Row("Damage / hit", N(Math.Min(rawHit, strengthCap)), N(strengthCap), rawHit >= strengthCap));
                 }
             }
 
-            // Hits per game second: type cap, double advance, frame rate, game speed, troop update budget.
-            var spdText = tr.Field("m_AttackSpeed").GetValue<TMP_Text>();
-            if (spdText != null && args.attackSpeed > 0)
+            // Hits per game second.
+            float ts = Mathf.Max(Time.timeScale, 0.01f);
+            int units = 0;
+            try { units = Wave.Entities?.Count ?? 0; } catch { }
+            if (Shown(popup, "m_AttackSpeed") && args.attackSpeed > 0)
             {
                 double shown = args.attackSpeed;
                 double cap = kind == Kind.Troop ? 31 : kind == Kind.Hourglass ? 9 : kind == Kind.Reactor ? double.PositiveInfinity : 51;
                 double nominal = Math.Min(shown, cap);
-                float ts = Mathf.Max(Time.timeScale, 0.01f);
                 double perFrameGame = Math.Max(Fps, 1) / ts;
-                int n = 0;
-                try { n = Wave.Entities?.Count ?? 0; } catch { }
-                double eff;
-                if (kind == Kind.Castle) eff = Math.Min(nominal, perFrameGame);
+                double eff, limit;
+                if (kind == Kind.Castle)
+                {
+                    limit = Math.Min(cap, perFrameGame);
+                    eff = Math.Min(nominal, perFrameGame);
+                }
                 else
                 {
                     bool troopUpdates = kind == Kind.Troop || kind == Kind.Reactor;
-                    double every = troopUpdates ? Math.Max(1, Math.Ceiling(n / upf)) : 1;
-                    eff = Math.Min(nominal / 2.2, perFrameGame / every);
+                    double every = troopUpdates ? Math.Max(1, Math.Ceiling(units / upf)) : 1;
+                    double updates = perFrameGame / every;
+                    limit = Math.Min(cap / 2.2, updates);
+                    eff = Math.Min(nominal / 2.2, updates);
                 }
-                Set(spdText, hex, N(eff));
+                m.Rows.Add(new Row("Hits / sec", "~" + N(eff), N(limit), eff >= limit * 0.999));
             }
 
             // Move speed after the walk cap. Reactor troops: no cap; above float max their positions break.
-            var mvText = tr.Field("m_MoveSpeed").GetValue<TMP_Text>();
-            if (mvText != null && args.moveSpeed > 0)
+            if (Shown(popup, "m_MoveSpeed") && args.moveSpeed > 0)
             {
                 double shown = args.moveSpeed;
-                if (kind == Kind.Reactor && shown > 3.4028234663852886E+38) Set(mvText, "FF6060", "NaN", "BROKEN");
-                else if (kind == Kind.Troop) Set(mvText, hex, N(Math.Min(shown, walkCap)), shown > walkCap ? "MAX" : null);
+                if (kind == Kind.Reactor)
+                    m.Rows.Add(shown > 3.4028234663852886E+38 ? new Row("Move speed", "BROKEN", "NaN position", true) : new Row("Move speed", N(shown), "no cap"));
+                else if (kind == Kind.Troop)
+                    m.Rows.Add(new Row("Move speed", N(Math.Min(shown, walkCap)), N(walkCap), shown >= walkCap));
             }
 
-            // Reactor rays: troops alive are capped at 999, shared by every Reactor.
-            var prText = tr.Field("m_Projectiles").GetValue<TMP_Text>();
-            if (prText != null && kind == Kind.Reactor)
+            // Crit chance and crit hit.
+            if (Shown(popup, "m_CriticalChance") && args.critChance01 > 0)
+            {
+                double cc = Math.Min(args.critChance01, 1);
+                m.Rows.Add(new Row("Crit chance", N(cc * 100) + "%", "100%", cc >= 1));
+                double mult = args.CriticalDamageMultiplier;
+                if (rawHit > 0 && mult > 1 && !double.IsInfinity(rawHit))
+                    m.Rows.Add(new Row("Crit hit", N(Math.Min(rawHit * mult, strengthCap)), N(strengthCap), rawHit * mult >= strengthCap));
+            }
+
+            // Reactor rays and the shared 999-troop cap.
+            if (kind == Kind.Reactor)
             {
                 int alive = 0;
                 try { alive = Reactor.SpawnedTroops; } catch { }
-                Set(prText, hex, args.projectiles.ToString(), alive + "/999 alive");
+                m.Rows.Add(new Row("Rays / attack", args.projectiles.ToString()));
+                m.Rows.Add(new Row("Troops alive", alive.ToString(), "999", alive >= 999));
             }
+            else if (Shown(popup, "m_Projectiles") && args.projectiles > 0)
+                m.Rows.Add(new Row("Projectiles", args.projectiles.ToString()));
+
+            if (Shown(popup, "m_EffectStacks") && args.effectStacks > 0)
+                m.Rows.Add(new Row("Stacks", args.effectStacks.ToString()));
+
+            if (first != null && (kind == Kind.Troop))
+            {
+                string range = first.Range == EntityRange.Melee ? "Melee" : first.Range == EntityRange.Range ? "Ranged" : "Support";
+                m.Rows.Add(new Row("Attack type", range));
+            }
+
+            try
+            {
+                if (args.cards != null)
+                    foreach (var kv in args.cards.KeyValues)
+                        if (kv.Key != null && kv.Value > 0) m.Enchantments.Add(new KeyValuePair<Sprite, int>(kv.Key.Miniature, kv.Value));
+            }
+            catch { }
+
+            m.Footer = N(Fps) + " fps  ·  x" + N(ts) + " speed  ·  " + units + " units";
+            return m;
         }
 
-        static double SafeSat(double v) => double.IsNaN(v) || double.IsInfinity(v) ? 1e300 : v;
+        static double Sat(double v) => double.IsNaN(v) || double.IsInfinity(v) ? 1e300 : v;
     }
 
     [HarmonyPatch(typeof(KingdomArea), nameof(KingdomArea.TryGetPopupData))]
@@ -168,9 +229,8 @@ namespace NineKingsCombatLog
     {
         static void Postfix(TerrainPopup __instance, TerrainPopup.CreationArgs args)
         {
-            if (!Plugin.RealPopupStats.Value) return;
-            try { TruePopup.Apply(__instance, args); }
-            catch (Exception e) { Plugin.Once("truePopup", e); }
+            try { StatCard.OnRebuild(__instance, args); }
+            catch (Exception e) { Plugin.Once("statCard", e); }
         }
     }
 }

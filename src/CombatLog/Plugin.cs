@@ -14,7 +14,7 @@ namespace NineKingsCombatLog
     {
         public const string Guid = "ninekings.combatlog";
         public const string Name = "9 Kings Combat Logger";
-        public const string Version = "0.5.0";
+        public const string Version = "0.6.0";
 
         internal static new ManualLogSource Logger;
         internal static ConfigEntry<bool> VerboseHits;
@@ -37,7 +37,7 @@ namespace NineKingsCombatLog
             SnapshotKey = Config.Bind("Keys", "SnapshotKey", KeyCode.F8, "Key that writes a full snapshot of every unit.");
             ShowPanel = Config.Bind("Display", "ShowPanel", true, "Show the live stats panel in the top-left corner (needs ShowOverlay).");
             PanelKey = Config.Bind("Keys", "PanelKey", KeyCode.F9, "Key that shows or hides the live stats panel.");
-            RealPopupStats = Config.Bind("Display", "RealPopupStats", true, "Show the stats combat actually uses in plot popups (caps, attack schedule, frame rate, game speed), with the game's own number in grey.");
+            RealPopupStats = Config.Bind("Display", "RealPopupStats", true, "Replace plot popups with a card showing the stats combat actually uses (caps, attack schedule, frame rate, game speed).");
             RealStatsKey = Config.Bind("Keys", "RealStatsKey", KeyCode.F10, "Key that switches plot popups between real stats and the game's numbers.");
 
             string dir = Path.Combine(Paths.BepInExRootPath, "NineKingsCombatLog");
@@ -69,6 +69,7 @@ namespace NineKingsCombatLog
             DontDestroyOnLoad(go);
             go.hideFlags = HideFlags.HideAndDontSave;
             go.AddComponent<Runner>();
+            StatCard.Create(go);
 
             Logger.LogInfo(Name + " " + Version + " loaded. Logging to " + Log.FilePath + (PatchFailures.Count > 0 ? " (failed patches: " + string.Join(",", PatchFailures.ToArray()) + ")" : ""));
         }
