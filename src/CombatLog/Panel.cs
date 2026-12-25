@@ -51,29 +51,42 @@ namespace NineKingsCombatLog
         }
 
         /// <summary>Called once per real second during a battle.</summary>
-        public static void Update(Sample s)
+        public static void Update(Sample s) { _sample = s; _hasSample = true; _live = Build(s, null); }
+
+        private static Sample _sample;
+        private static bool _hasSample;
+
+        static string Build(Sample s, string endedWhy)
         {
+            bool ended = endedWhy != null;
             var d = Wave.Data;
             var b = Stats.Battle;
             var sec = Stats.Sec;
             float t = Battle.StartTime >= 0 ? Time.time - Battle.StartTime : 0;
             var sb = new StringBuilder();
-            sb.Append("<b>").Append(Head()).Append("</b>\n");
+            sb.Append("<b>").Append(ended ? "Last battle: " : "").Append(Head()).Append("</b>\n");
 
             string stal;
-            if (d != null && d.StalemateActive)
+            if (ended)
+            {
+                stal = "<color=#F2B84D>Ended (" + endedWhy + ") after " + N(t) + " game s</color>";
+                if (Battle.StalemateStart >= 0) stal += ", stalemate from " + N(Battle.StalemateStart - Battle.StartTime) + " s, " + b.StalemateTicks + " ticks";
+            }
+            else if (d != null && d.StalemateActive)
                 stal = "<color=#ff6060>STALEMATE</color> for " + N(Battle.StalemateStart >= 0 ? Time.time - Battle.StalemateStart : 0) + " s, " + b.StalemateTicks + " ticks";
             else
             {
                 double start = Wave.Options != null ? Wave.Options.StalemateStart : 0;
                 stal = "stalemate mode in " + N(System.Math.Max(0, start - t)) + " s";
             }
-            sb.Append("Game time ").Append(N(t)).Append(" s | ").Append(stal).Append(" | fps ").Append(N(s.Fps)).Append('\n');
+            if (ended) sb.Append(stal).Append('\n');
+            else sb.Append("Game time ").Append(N(t)).Append(" s | ").Append(stal).Append(" | fps ").Append(N(s.Fps)).Append('\n');
 
             bool toCastle = d != null && d.EnemiesStartedGoingToCastle;
-            sb.Append("Counted alive: allies ").Append(Wave.AlliesAlive).Append(", enemies ").Append(Wave.EnemiesAlive)
-              .Append(toCastle ? " | <color=#ff6060>enemies marching on castle</color>" : "").Append('\n');
-            sb.Append("Idle (no target): allies ").Append(s.IdleA).Append("/").Append(s.LiveA)
+            sb.Append(ended ? "Left alive: allies " : "Counted alive: allies ").Append(Wave.AlliesAlive).Append(", enemies ").Append(Wave.EnemiesAlive)
+              .Append(toCastle && !ended ? " | <color=#ff6060>enemies marching on castle</color>" : "").Append('\n');
+            if (ended && !_hasSample) sb.Append("(battle ended before the first per-second sample)\n");
+            sb.Append(ended ? "Idle at last sample: allies " : "Idle (no target): allies ").Append(s.IdleA).Append("/").Append(s.LiveA)
               .Append(", enemies ").Append(s.IdleE).Append("/").Append(s.LiveE).Append('\n');
 
             string nf = "Broken (NaN) positions: allies " + s.NonFiniteA + " (Reactor " + s.NonFiniteReactor + "), enemies " + s.NonFiniteE;
@@ -87,7 +100,7 @@ namespace NineKingsCombatLog
 
             sb.Append("This battle: kills ").Append(b.Kills).Append(", deaths ").Append(b.Deaths).Append(" (uncounted ").Append(b.DeathsUncounted)
               .Append("), hits ").Append(b.Hits).Append(", Steel Coat blocks ").Append(b.HitsCoatBlocked).Append('\n');
-            sb.Append("Last second: hits ").Append(sec.Hits).Append(", kills ").Append(sec.Kills).Append(", castle shots ").Append(sec.CastleFires).Append('\n');
+            if (!ended) sb.Append("Last second: hits ").Append(sec.Hits).Append(", kills ").Append(sec.Kills).Append(", castle shots ").Append(sec.CastleFires).Append('\n');
 
             sb.Append("Castle: ").Append(b.CastleHits).Append(" hits taken, ").Append(N(b.CastleDamage)).Append(" damage");
             if (b.CastleHits > 0) sb.Append(" | top: ").Append(Top(b.CastleDamageBy, 2, v => v, N));
@@ -95,23 +108,16 @@ namespace NineKingsCombatLog
             sb.Append("Enemy kills by: ").Append(Top(b.EnemyKillers, 3, v => v, v => v.ToString())).Append('\n');
             if (b.NonFiniteEnemyKillers.Count > 0)
                 sb.Append("  ...of broken enemies: ").Append(Top(b.NonFiniteEnemyKillers, 3, v => v, v => v.ToString())).Append('\n');
-            _live = sb.ToString();
+            return sb.ToString();
         }
 
         /// <summary>Called when a battle ends.</summary>
         public static void BattleEnded(string why)
         {
-            var b = Stats.Battle;
-            float t = Battle.StartTime >= 0 ? Time.time - Battle.StartTime : 0;
-            var sb = new StringBuilder();
-            sb.Append("<b>Last: ").Append(Head()).Append("</b>\n");
-            sb.Append("Ended (").Append(why).Append(") after ").Append(N(t)).Append(" game s");
-            if (Battle.StalemateStart >= 0) sb.Append(", stalemate from ").Append(N(Battle.StalemateStart - Battle.StartTime)).Append(" s");
-            sb.Append(" | left alive: allies ").Append(Wave.AlliesAlive).Append(", enemies ").Append(Wave.EnemiesAlive).Append('\n');
-            sb.Append("Kills ").Append(b.Kills).Append(", castle hits taken ").Append(b.CastleHits).Append(" (").Append(N(b.CastleDamage)).Append(" dmg)\n");
-            sb.Append("Enemy kills by: ").Append(Top(b.EnemyKillers, 3, v => v, v => v.ToString())).Append('\n');
-            _last = sb.ToString();
+            // Keep the full stats on screen until the next battle starts.
+            _last = Build(_hasSample ? _sample : default(Sample), why);
             _live = "";
+            _hasSample = false;
         }
 
         public static void Draw(string statusLine)

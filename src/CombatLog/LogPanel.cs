@@ -116,15 +116,15 @@ namespace NineKingsCombatLog
             h.childAlignment = TextAnchor.MiddleLeft;
             h.childControlWidth = h.childControlHeight = true;
             h.childForceExpandWidth = false;
-            _title = Txt("Title", bar.transform, 19, Color.white, TextAlignmentOptions.MidlineLeft);
+            _title = Txt("Title", bar.transform, 24, Color.white, TextAlignmentOptions.MidlineLeft);
             _title.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1;
             var btn = Img("Toggle", bar.transform, new Color(1, 1, 1, 0.12f), true);
             var ble = btn.gameObject.AddComponent<LayoutElement>();
-            ble.preferredWidth = 30; ble.preferredHeight = 26;
+            ble.preferredWidth = 36; ble.preferredHeight = 32;
             var b = btn.gameObject.AddComponent<Button>();
             b.targetGraphic = btn;
             b.onClick.AddListener(() => Plugin.ShowPanel.Value = !Plugin.ShowPanel.Value);
-            _btnText = Txt("Label", btn.transform, 22, Color.white, TextAlignmentOptions.Center);
+            _btnText = Txt("Label", btn.transform, 28, Color.white, TextAlignmentOptions.Center);
             var br = _btnText.rectTransform;
             br.anchorMin = Vector2.zero; br.anchorMax = Vector2.one; br.offsetMin = br.offsetMax = Vector2.zero;
 
@@ -136,9 +136,9 @@ namespace NineKingsCombatLog
             v.spacing = 6;
             v.childControlWidth = v.childControlHeight = true;
             v.childForceExpandHeight = false;
-            _text = Txt("Text", body.transform, 16, new Color(0.9f, 0.9f, 0.92f), TextAlignmentOptions.TopLeft);
-            _text.lineSpacing = 8;
-            _hints = Txt("Hints", body.transform, 13, new Color(0.62f, 0.62f, 0.66f), TextAlignmentOptions.TopLeft);
+            _text = Txt("Text", body.transform, 22, new Color(0.9f, 0.9f, 0.92f), TextAlignmentOptions.TopLeft);
+            _text.lineSpacing = 10;
+            _hints = Txt("Hints", body.transform, 16, new Color(0.62f, 0.62f, 0.66f), TextAlignmentOptions.TopLeft);
 
             float x = Plugin.PanelX.Value, y = Plugin.PanelY.Value;
             _card.anchoredPosition = new Vector2(x, y);
