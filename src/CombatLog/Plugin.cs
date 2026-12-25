@@ -14,7 +14,7 @@ namespace NineKingsCombatLog
     {
         public const string Guid = "ninekings.combatlog";
         public const string Name = "9 Kings Combat Logger";
-        public const string Version = "0.4.0";
+        public const string Version = "0.5.0";
 
         internal static new ManualLogSource Logger;
         internal static ConfigEntry<bool> VerboseHits;
@@ -23,6 +23,8 @@ namespace NineKingsCombatLog
         internal static ConfigEntry<KeyCode> SnapshotKey;
         internal static ConfigEntry<bool> ShowPanel;
         internal static ConfigEntry<KeyCode> PanelKey;
+        internal static ConfigEntry<bool> RealPopupStats;
+        internal static ConfigEntry<KeyCode> RealStatsKey;
         internal static readonly List<string> PatchFailures = new List<string>();
         private static readonly HashSet<string> _once = new HashSet<string>();
 
@@ -35,6 +37,8 @@ namespace NineKingsCombatLog
             SnapshotKey = Config.Bind("Keys", "SnapshotKey", KeyCode.F8, "Key that writes a full snapshot of every unit.");
             ShowPanel = Config.Bind("Display", "ShowPanel", true, "Show the live stats panel in the top-left corner (needs ShowOverlay).");
             PanelKey = Config.Bind("Keys", "PanelKey", KeyCode.F9, "Key that shows or hides the live stats panel.");
+            RealPopupStats = Config.Bind("Display", "RealPopupStats", true, "Show the stats combat actually uses in plot popups (caps, attack schedule, frame rate, game speed), with the game's own number in grey.");
+            RealStatsKey = Config.Bind("Keys", "RealStatsKey", KeyCode.F10, "Key that switches plot popups between real stats and the game's numbers.");
 
             string dir = Path.Combine(Paths.BepInExRootPath, "NineKingsCombatLog");
             Log.Open(dir);

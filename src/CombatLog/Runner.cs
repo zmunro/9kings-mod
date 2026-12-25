@@ -15,6 +15,7 @@ namespace NineKingsCombatLog
         private bool _legacyInputBroken;
         private Key _key = Key.F8;
         private Key _panelKey = Key.F9;
+        private Key _realKey = Key.F10;
         private string _status = "";
         private float _statusUntil;
 
@@ -22,6 +23,7 @@ namespace NineKingsCombatLog
         {
             if (Enum.TryParse(Plugin.SnapshotKey.Value.ToString(), out Key k)) _key = k;
             if (Enum.TryParse(Plugin.PanelKey.Value.ToString(), out Key pk)) _panelKey = pk;
+            if (Enum.TryParse(Plugin.RealStatsKey.Value.ToString(), out Key rk)) _realKey = rk;
         }
 
         private bool SnapshotPressed() => Pressed(_key, Plugin.SnapshotKey.Value);
@@ -46,6 +48,14 @@ namespace NineKingsCombatLog
                 _frames++;
                 if (Time.deltaTime > _maxDt) _maxDt = Time.deltaTime;
                 if (Time.unscaledDeltaTime > _maxUnscaledDt) _maxUnscaledDt = Time.unscaledDeltaTime;
+
+                if (Time.unscaledDeltaTime > 0) TruePopup.Fps = Mathf.Lerp(TruePopup.Fps, 1f / Time.unscaledDeltaTime, 0.05f);
+
+                if (Pressed(_realKey, Plugin.RealStatsKey.Value))
+                {
+                    Plugin.RealPopupStats.Value = !Plugin.RealPopupStats.Value;
+                    Flash(Plugin.RealPopupStats.Value ? "Popups: real stats (hover again to refresh)" : "Popups: game's numbers (hover again to refresh)");
+                }
 
                 if (Pressed(_panelKey, Plugin.PanelKey.Value))
                 {
@@ -185,7 +195,7 @@ namespace NineKingsCombatLog
         private void OnGUI()
         {
             if (!Plugin.ShowOverlay.Value) return;
-            string text = "Combat logger " + Plugin.Version + " | " + Plugin.SnapshotKey.Value + ": snapshot | multiplayer blocked";
+            string text = "Combat logger " + Plugin.Version + " | " + Plugin.SnapshotKey.Value + ": snapshot | " + Plugin.RealStatsKey.Value + ": popups " + (Plugin.RealPopupStats.Value ? "real" : "game") + " | multiplayer blocked";
             if (Plugin.PatchFailures.Count > 0) text += " | " + Plugin.PatchFailures.Count + " hook(s) failed";
             if (Time.realtimeSinceStartup < _statusUntil) text += " | " + _status;
             if (Time.realtimeSinceStartup - Blocked.LastTime < 10f) text = "Multiplayer is disabled while the combat logger is installed. " + text;
