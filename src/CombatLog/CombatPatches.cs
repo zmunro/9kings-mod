@@ -99,6 +99,20 @@ namespace NineKingsCombatLog
         }
     }
 
+    internal static class Who
+    {
+        public static string Key(Entity a)
+        {
+            if (a == null) return "none";
+            return a.GetType().Name + (Battle.IsReactorTroop(a as Troop) ? "(reactor)" : "");
+        }
+
+        public static string Card(Entity a)
+        {
+            try { return a != null && a.CardScriptable != null ? a.CardScriptable.name : null; } catch { return null; }
+        }
+    }
+
     internal struct HitState
     {
         public double Hp;
@@ -123,7 +137,7 @@ namespace NineKingsCombatLog
             __state.Alive = (__instance._data.flags & (TroopJobFlags.IsAlive | TroopJobFlags.Disposed)) == TroopJobFlags.IsAlive;
         }
 
-        static void Postfix(Entity __instance, double damage, Entity author, double __result, HitState __state)
+        static void Postfix(Entity __instance, double damage, bool critical, Entity author, double __result, HitState __state)
         {
             try
             {
@@ -164,6 +178,8 @@ namespace NineKingsCombatLog
                     }
                 }
 
+                if (__instance is PlayerBaseTarget) CastleHit(__instance, damage, critical, author, __result, __state.Hp, hp, removed, coatUsed);
+
                 if (Plugin.VerboseHits.Value)
                 {
                     new J("hit").I("id", Snapshot.Id(__instance)).S("cls", __instance.GetType().Name).B("enemy", enemy)
@@ -172,6 +188,29 @@ namespace NineKingsCombatLog
                 }
             }
             catch (Exception e) { Plugin.Once("dmg", e); }
+        }
+
+        /// <summary>The castle is a hidden PlayerBaseTarget troop; every hit on it passes through Entity.Damage.</summary>
+        static void CastleHit(Entity castle, double damage, bool critical, Entity author, double ret, double hpBefore, double hpAfter, double removed, bool coatUsed)
+        {
+            string key = Who.Key(author);
+            double dealt = removed > 0 ? removed : 0;
+            var s = Stats.Sec; var b = Stats.Battle;
+            s.CastleHits++; b.CastleHits++; s.CastleDamage += dealt; b.CastleDamage += dealt;
+            b.CastleHitsBy.TryGetValue(key, out long n); b.CastleHitsBy[key] = n + 1;
+            b.CastleDamageBy.TryGetValue(key, out double d); b.CastleDamageBy[key] = d + dealt;
+            bool lethal = hpBefore > 0 && hpAfter <= 0;
+            // First 200 hits per battle in full, and always the killing blow.
+            if (b.CastleHits <= 200 || lethal)
+            {
+                double maxHp = castle.PlayData != null ? castle.PlayData.maxHP : double.NaN;
+                new J("castle_hit").I("battle", Battle.Id).D("battleT", Time.time - Battle.StartTime).B("enemyCastle", castle.IsEnemy)
+                    .D("raw", damage).B("crit", critical).D("ret", ret).D("hpBefore", hpBefore).D("hpAfter", hpAfter).D("maxHp", maxHp)
+                    .B("coat", coatUsed).B("lethal", lethal).I("n", b.CastleHits)
+                    .S("by", key).S("byCard", Who.Card(author)).S("byPlot", Snapshot.AreaName(author))
+                    .B("byEnemy", author != null && author.IsEnemy).B("byPosFinite", author == null || Snapshot.Finite(author.Position))
+                    .I("byId", Snapshot.Id(author)).Write();
+            }
         }
 
         static Exception Finalizer(Exception __exception)

@@ -71,6 +71,10 @@ def main(path):
             print(f"  totals: kills {en.get('kills')} deaths {en.get('deaths')} uncounted {en.get('deathsUncounted')} immune hits {en.get('immune')} "
                   f"coat blocks {en.get('coat')} reactor rays {en.get('rxRays')} spawned {en.get('rxSpawn')} skipped@cap {en.get('rxSkip')} maxSpawned {en.get('maxReactorSpawned')} "
                   f"hourglass pulses {en.get('hgPulse')} castle {en.get('castle')} warlord {en.get('warlord')}")
+            if en.get("castleHits"):
+                cd = en.get("castleDamageBy") or {}
+                top = sorted(cd.items(), key=lambda kv: -(num(kv[1]) or 0))[:6]
+                print(f"  castle: {en.get('castleHits')} hits, {fmt(en.get('castleDmg'))} damage; by attacker: " + ", ".join(f"{k} {fmt(v)} ({(en.get('castleHitsBy') or {}).get(k)} hits)" for k, v in top))
             for key, label in (("enemyKillers", "enemy kills by killer"), ("nonFiniteEnemyKillers", "  of which at NaN/Inf position")):
                 kk = en.get(key)
                 if kk:

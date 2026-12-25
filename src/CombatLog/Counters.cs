@@ -11,9 +11,12 @@ namespace NineKingsCombatLog
         public long ReactorAttacks, ReactorRays, ReactorSpawned, ReactorSkippedAtCap;
         public long HourglassPulses, CastleFires, WarlordFires;
         public long StalemateTicks, Deaths, DeathsUncounted;
+        public long CastleHits, CastleHitsByEnemies; public double CastleDamage, CastleDamageByEnemies;
         public readonly Dictionary<string, long> KillsByClass = new Dictionary<string, long>();
         public readonly Dictionary<string, long> EnemyKillers = new Dictionary<string, long>();
         public readonly Dictionary<string, long> NonFiniteEnemyKillers = new Dictionary<string, long>();
+        public readonly Dictionary<string, long> CastleHitsBy = new Dictionary<string, long>();
+        public readonly Dictionary<string, double> CastleDamageBy = new Dictionary<string, double>();
 
         public void Reset()
         {
@@ -23,6 +26,8 @@ namespace NineKingsCombatLog
             ReactorAttacks = ReactorRays = ReactorSpawned = ReactorSkippedAtCap = 0;
             HourglassPulses = CastleFires = WarlordFires = 0;
             StalemateTicks = Deaths = DeathsUncounted = 0;
+            CastleHits = CastleHitsByEnemies = 0; CastleDamage = CastleDamageByEnemies = 0;
+            CastleHitsBy.Clear(); CastleDamageBy.Clear();
             KillsByClass.Clear();
             EnemyKillers.Clear();
             NonFiniteEnemyKillers.Clear();
@@ -35,7 +40,8 @@ namespace NineKingsCombatLog
              .I("immune", ImmuneHits).D("hpA", HpRemovedAllies).D("hpE", HpRemovedEnemies)
              .I("rxAtk", ReactorAttacks).I("rxRays", ReactorRays).I("rxSpawn", ReactorSpawned).I("rxSkip", ReactorSkippedAtCap)
              .I("hgPulse", HourglassPulses).I("castle", CastleFires).I("warlord", WarlordFires)
-             .I("smTicks", StalemateTicks).I("deaths", Deaths).I("deathsUncounted", DeathsUncounted);
+             .I("smTicks", StalemateTicks).I("deaths", Deaths).I("deathsUncounted", DeathsUncounted)
+             .I("castleHits", CastleHits).D("castleDmg", CastleDamage);
         }
     }
 

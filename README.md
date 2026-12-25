@@ -17,7 +17,8 @@ One JSON object per line (JSONL) in `<game folder>/BepInEx/NineKingsCombatLog/co
 | `sec` | every real second of a battle | fps, longest frame, game speed, window focus, `AlliesAlive`/`EnemiesAlive` counters vs units actually alive, idle units per side, Reactor troops alive, units with impossible (NaN/infinite) positions, units with a walk speed too big for the movement code, x-range of each army, and per-second counts of hits, kills, Steel Coat blocks, Reactor rays/spawns, Hourglass pulses and castle shots |
 | `stalemate_start` / `stalemate_stop` | stalemate begins / ends | battle time and counters |
 | `stalemate_tick` | every tick | how many units the tick hit per side, how many were immune, coat-blocked or unchanged (and their unit classes), HP removed, kills |
-| `death` | each death | unit class, card, side, flags, whether it lowered the alive counter |
+| `death` | each death | unit class, card, side, flags, whether it lowered the alive counter, whether its position was finite; the killer (hit author's class, card, plot, finite position) or, with no hit, the game call path that killed it |
+| `castle_hit` | first 200 hits on a castle per battle, and the killing blow | raw damage, crit, HP before/after, max HP, attacker class, card, plot, side and finite position |
 | `reactor`, `reactor_troop_sample` | battle start, first Reactor spawn | each Reactor's displayed stats (which its troops copy) and the first troop's real combat stats |
 | `base_setup_attack` | wave start | which attack holds each base's single attack slot (castle or Warlord) |
 | `snap_begin` / `ent` / `snap_end` | **F8**, stalemate start, every 60 s of stalemate | one line per unit: class, card, side, flags, alive, HP, max HP, bundle size, Steel Coat stacks, walk speed, position, target, whether it's on `Wave.Entities` / `Wave.Allies` / `Wave.Enemies`, whether its death would be counted, immunity (Ghost, Sporeling, invisible), Reactor troop or not |
@@ -56,7 +57,7 @@ sh scripts/install.sh
    "/Users/<you>/Library/Application Support/Steam/steamapps/common/9 Kings/CombatLog.app" %command%
    ```
 
-5. Start the game from Steam. A small line at the top-left reads "Combat logger 0.2.0 | F8: snapshot | multiplayer blocked". `BepInEx/LogOutput.log` should contain `9 Kings Combat Logger 0.2.0 loaded`.
+5. Start the game from Steam. A small line at the top-left reads "Combat logger 0.3.0 | F8: snapshot | multiplayer blocked". `BepInEx/LogOutput.log` should contain `9 Kings Combat Logger 0.3.0 loaded`.
 
 **Why a launcher app?** Steam on Apple Silicon runs a shell-script launch option under Rosetta (x86_64). Steam opens an app bundle natively, so `CombatLog.app` starts the game as arm64 with BepInEx's Doorstop loader attached. Running natively matters here, because frame rate changes how combat plays out. The approach comes from [rashadnaqeeb/9kings-access](https://github.com/rashadnaqeeb/9kings-access) (MIT).
 

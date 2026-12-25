@@ -131,8 +131,27 @@ namespace NineKingsCombatLog
             j.R("killsByClass", Obj(Stats.Battle.KillsByClass));
             j.R("enemyKillers", Obj(Stats.Battle.EnemyKillers));
             j.R("nonFiniteEnemyKillers", Obj(Stats.Battle.NonFiniteEnemyKillers));
+            j.R("castleHitsBy", Obj(Stats.Battle.CastleHitsBy));
+            j.R("castleDamageBy", ObjD(Stats.Battle.CastleDamageBy));
             j.Write();
             Log.Flush();
+        }
+
+        static string ObjD(System.Collections.Generic.Dictionary<string, double> d)
+        {
+            var sb = new System.Text.StringBuilder("{");
+            bool first = true;
+            foreach (var kv in d)
+            {
+                if (!first) sb.Append(',');
+                first = false;
+                J.Esc(sb, kv.Key);
+                double v = kv.Value;
+                sb.Append(':');
+                if (double.IsNaN(v) || double.IsInfinity(v)) J.Esc(sb, v.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                else sb.Append(v.ToString("R", System.Globalization.CultureInfo.InvariantCulture));
+            }
+            return sb.Append('}').ToString();
         }
 
         static string Obj(System.Collections.Generic.Dictionary<string, long> d)
