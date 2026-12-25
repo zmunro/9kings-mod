@@ -160,7 +160,7 @@ namespace NineKingsCombatLog
                     limit = Math.Min(cap / 2.2, updates);
                     eff = Math.Min(nominal / 2.2, updates);
                 }
-                m.Rows.Add(new Row("Hits / sec", "~" + N(eff), N(limit), eff >= limit * 0.999));
+                m.Rows.Add(new Row("Hits / sec", N(eff), N(limit), eff >= limit * 0.999));
             }
 
             // Move speed after the walk cap. Reactor troops: no cap; above float max their positions break.

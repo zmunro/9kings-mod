@@ -201,9 +201,8 @@ namespace NineKingsCombatLog
                 label.text = r.Label;
                 label.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1;
                 var val = NewText("V", row.transform, 20, Color.white, TextAlignmentOptions.MidlineRight);
-                string vcol = r.Warn ? ColorUtility.ToHtmlStringRGB(WarnCol) : hi;
-                val.text = "<color=#" + vcol + ">" + r.Value + "</color>"
-                    + (string.IsNullOrEmpty(r.Cap) ? "" : " <color=#" + ColorUtility.ToHtmlStringRGB(CapCol) + ">/ " + r.Cap + "</color>");
+                string vcol = r.Value == "BROKEN" ? ColorUtility.ToHtmlStringRGB(WarnCol) : hi;
+                val.text = "<color=#" + vcol + ">" + r.Value + "</color>";
             }
 
             for (int i = _ench.childCount - 1; i >= 0; i--) Destroy(_ench.GetChild(i).gameObject);
