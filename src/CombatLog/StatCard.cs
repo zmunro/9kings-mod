@@ -21,7 +21,7 @@ namespace NineKingsCombatLog
         static KingdomArea _area;
         static bool _dirty;
 
-        const float Width = 420f;
+        const float Width = 600f;
         static readonly Color Bg = new Color(0.075f, 0.07f, 0.09f, 0.97f);
         static readonly Color LabelCol = new Color(0.86f, 0.86f, 0.88f);
         static readonly Color CapCol = new Color(0.62f, 0.62f, 0.66f);
@@ -84,7 +84,7 @@ namespace NineKingsCombatLog
             // Header: icon, name, type / count.
             _header = NewImage("Header", body, Color.gray);
             var h = _header.gameObject.AddComponent<HorizontalLayoutGroup>();
-            h.padding = new RectOffset(10, 12, 8, 8);
+            h.padding = new RectOffset(14, 16, 10, 10);
             h.spacing = 10;
             h.childAlignment = TextAnchor.MiddleLeft;
             h.childControlWidth = h.childControlHeight = true;
@@ -92,26 +92,26 @@ namespace NineKingsCombatLog
             _icon = NewImage("Icon", _header.rectTransform, Color.white);
             _icon.preserveAspect = true;
             var iconLe = _icon.gameObject.AddComponent<LayoutElement>();
-            iconLe.preferredWidth = iconLe.preferredHeight = 52;
-            _title = NewText("Title", _header.rectTransform, 30, Color.white, TextAlignmentOptions.MidlineLeft);
+            iconLe.preferredWidth = iconLe.preferredHeight = 72;
+            _title = NewText("Title", _header.rectTransform, 42, Color.white, TextAlignmentOptions.MidlineLeft);
             _title.fontStyle = FontStyles.Bold;
             _title.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1;
-            _type = NewText("Type", _header.rectTransform, 18, new Color(1, 1, 1, 0.85f), TextAlignmentOptions.MidlineRight);
+            _type = NewText("Type", _header.rectTransform, 26, new Color(1, 1, 1, 0.85f), TextAlignmentOptions.MidlineRight);
 
             // Description.
             var descBox = NewBox("Desc", body, new RectOffset(14, 14, 10, 8));
-            _desc = NewText("DescText", descBox, 19, LabelCol, TextAlignmentOptions.TopLeft);
+            _desc = NewText("DescText", descBox, 28, LabelCol, TextAlignmentOptions.TopLeft);
             _desc.textWrappingMode = TextWrappingModes.Normal;
 
             Divider(body);
 
             // Stat rows.
             _rows = NewBox("Rows", body, new RectOffset(14, 14, 8, 8));
-            _rows.GetComponent<VerticalLayoutGroup>().spacing = 3;
+            _rows.GetComponent<VerticalLayoutGroup>().spacing = 6;
 
             // Enchantments.
             _enchSection = NewBox("Ench", body, new RectOffset(14, 14, 2, 8)).gameObject;
-            _enchLabel = NewText("EnchLabel", _enchSection.transform, 16, SectionCol, TextAlignmentOptions.MidlineLeft);
+            _enchLabel = NewText("EnchLabel", _enchSection.transform, 24, SectionCol, TextAlignmentOptions.MidlineLeft);
             _enchLabel.text = "Enchantments";
             var enchRow = new GameObject("EnchIcons", typeof(RectTransform));
             enchRow.transform.SetParent(_enchSection.transform, false);
@@ -120,15 +120,15 @@ namespace NineKingsCombatLog
             eh.childAlignment = TextAnchor.MiddleLeft;
             eh.childControlWidth = eh.childControlHeight = false;
             eh.childForceExpandWidth = false;
-            enchRow.AddComponent<LayoutElement>().preferredHeight = 46;
+            enchRow.AddComponent<LayoutElement>().preferredHeight = 62;
             _ench = (RectTransform)enchRow.transform;
 
             Divider(body);
 
             // Level and frame-rate footer.
             var foot = NewBox("Foot", body, new RectOffset(14, 14, 6, 8));
-            _level = NewText("Level", foot, 24, Color.white, TextAlignmentOptions.Center);
-            _footer = NewText("Footer", foot, 14, CapCol, TextAlignmentOptions.Center);
+            _level = NewText("Level", foot, 34, Color.white, TextAlignmentOptions.Center);
+            _footer = NewText("Footer", foot, 21, CapCol, TextAlignmentOptions.Center);
 
             go.SetActive(false);
         }
@@ -197,10 +197,10 @@ namespace NineKingsCombatLog
                 hl.childControlWidth = hl.childControlHeight = true;
                 hl.childForceExpandWidth = false;
                 hl.spacing = 8;
-                var label = NewText("L", row.transform, 20, LabelCol, TextAlignmentOptions.MidlineLeft);
+                var label = NewText("L", row.transform, 29, LabelCol, TextAlignmentOptions.MidlineLeft);
                 label.text = r.Label;
                 label.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1;
-                var val = NewText("V", row.transform, 20, Color.white, TextAlignmentOptions.MidlineRight);
+                var val = NewText("V", row.transform, 29, Color.white, TextAlignmentOptions.MidlineRight);
                 string vcol = r.Value == "BROKEN" ? ColorUtility.ToHtmlStringRGB(WarnCol) : hi;
                 val.text = "<color=#" + vcol + ">" + r.Value + (r.Warn && r.Value != "BROKEN" ? " (MAX)" : "") + "</color>";
             }
@@ -209,13 +209,13 @@ namespace NineKingsCombatLog
             foreach (var e in m.Enchantments)
             {
                 var slot = NewImage("E", _ench, new Color(1, 1, 1, 0.08f));
-                slot.rectTransform.sizeDelta = new Vector2(44, 44);
+                slot.rectTransform.sizeDelta = new Vector2(60, 60);
                 var ic = NewImage("I", slot.rectTransform, Color.white);
                 ic.sprite = e.Key;
                 ic.preserveAspect = true;
                 var ir = ic.rectTransform;
                 ir.anchorMin = Vector2.zero; ir.anchorMax = Vector2.one; ir.offsetMin = new Vector2(2, 2); ir.offsetMax = new Vector2(-2, -2);
-                var badge = NewText("N", slot.rectTransform, 14, Color.white, TextAlignmentOptions.BottomRight);
+                var badge = NewText("N", slot.rectTransform, 20, Color.white, TextAlignmentOptions.BottomRight);
                 badge.text = "<mark=#000000C0>" + e.Value + "</mark>";
                 var br = badge.rectTransform;
                 br.anchorMin = Vector2.zero; br.anchorMax = Vector2.one; br.offsetMin = Vector2.zero; br.offsetMax = new Vector2(2, -2);

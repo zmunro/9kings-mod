@@ -14,7 +14,7 @@ namespace NineKingsCombatLog
     {
         public const string Guid = "ninekings.combatlog";
         public const string Name = "9 Kings Combat Logger";
-        public const string Version = "0.7.1";
+        public const string Version = "0.7.2";
 
         internal static new ManualLogSource Logger;
         internal static ConfigEntry<bool> VerboseHits;
