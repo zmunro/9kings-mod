@@ -21,6 +21,7 @@ namespace NineKingsCombatLog
             public int NonFiniteA, NonFiniteE, NonFiniteReactor, LockedOnNonFinite, ThiefElf, SpeedAboveFloatMax;
         }
 
+        public static string Body => Battle.Active && _live.Length > 0 ? _live.TrimEnd('\n') : (_last.Length > 0 ? _last.TrimEnd('\n') : "No battle logged yet.");
         private static string _live = "";
         private static string _last = "";
         private static GUIStyle _style;

@@ -192,19 +192,29 @@ namespace NineKingsCombatLog
             _statusUntil = Time.realtimeSinceStartup + 3f;
         }
 
+        private string StatusText()
+        {
+            string st = "";
+            if (Time.realtimeSinceStartup - Blocked.LastTime < 10f) st = "Multiplayer is disabled while the combat logger is installed";
+            else if (Time.realtimeSinceStartup < _statusUntil) st = _status;
+            if (Plugin.PatchFailures.Count > 0) st = (st.Length > 0 ? st + " | " : "") + Plugin.PatchFailures.Count + " hook(s) failed";
+            return st;
+        }
+
+        private void LateUpdate()
+        {
+            LogPanel.Status = StatusText();
+            LogPanel.Hints = Plugin.SnapshotKey.Value + ": snapshot   " + Plugin.PanelKey.Value + ": collapse   " + Plugin.RealStatsKey.Value + ": popups " + (Plugin.RealPopupStats.Value ? "real" : "game") + "   drag the title bar to move   multiplayer blocked";
+        }
+
         private void OnGUI()
         {
-            if (!Plugin.ShowOverlay.Value) return;
-            string text = "Combat logger " + Plugin.Version + " | " + Plugin.SnapshotKey.Value + ": snapshot | " + Plugin.RealStatsKey.Value + ": popups " + (Plugin.RealPopupStats.Value ? "real" : "game") + " | multiplayer blocked";
-            if (Plugin.PatchFailures.Count > 0) text += " | " + Plugin.PatchFailures.Count + " hook(s) failed";
-            if (Time.realtimeSinceStartup < _statusUntil) text += " | " + _status;
-            if (Time.realtimeSinceStartup - Blocked.LastTime < 10f) text = "Multiplayer is disabled while the combat logger is installed. " + text;
-            if (Plugin.ShowPanel.Value)
-            {
-                try { Panel.Draw(text + " | " + Plugin.PanelKey.Value + ": hide panel"); return; }
-                catch (Exception e) { Plugin.Once("panel", e); }
-            }
-            GUI.Label(new Rect(8, 4, 1200, 22), text + " | " + Plugin.PanelKey.Value + ": show panel");
+            if (!Plugin.ShowOverlay.Value || LogPanel.Ready) return;
+            // Fallback until a game font is loaded.
+            string text = "Combat logger " + Plugin.Version + " | " + Plugin.SnapshotKey.Value + ": snapshot | multiplayer blocked";
+            string st = StatusText();
+            if (st.Length > 0) text += " | " + st;
+            GUI.Label(new Rect(8, Screen.height - 26, 1200, 22), text);
         }
     }
 }

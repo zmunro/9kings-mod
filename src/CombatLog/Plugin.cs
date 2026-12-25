@@ -14,7 +14,7 @@ namespace NineKingsCombatLog
     {
         public const string Guid = "ninekings.combatlog";
         public const string Name = "9 Kings Combat Logger";
-        public const string Version = "0.6.0";
+        public const string Version = "0.7.0";
 
         internal static new ManualLogSource Logger;
         internal static ConfigEntry<bool> VerboseHits;
@@ -24,6 +24,7 @@ namespace NineKingsCombatLog
         internal static ConfigEntry<bool> ShowPanel;
         internal static ConfigEntry<KeyCode> PanelKey;
         internal static ConfigEntry<bool> RealPopupStats;
+        internal static ConfigEntry<float> PanelX, PanelY;
         internal static ConfigEntry<KeyCode> RealStatsKey;
         internal static readonly List<string> PatchFailures = new List<string>();
         private static readonly HashSet<string> _once = new HashSet<string>();
@@ -32,11 +33,13 @@ namespace NineKingsCombatLog
         {
             Logger = base.Logger;
             VerboseHits = Config.Bind("Logging", "VerboseHits", false, "Write one line per Entity.Damage call. Very large files; leave off unless asked.");
-            ShowOverlay = Config.Bind("Display", "ShowOverlay", true, "Show a small status line in the top-left corner.");
+            ShowOverlay = Config.Bind("Display", "ShowOverlay", true, "Show the logger panel.");
             StalemateSnapshotEvery = Config.Bind("Logging", "StalemateSnapshotEverySeconds", 60f, "During a stalemate, take an automatic full snapshot every this many game seconds (0 = off).");
             SnapshotKey = Config.Bind("Keys", "SnapshotKey", KeyCode.F8, "Key that writes a full snapshot of every unit.");
-            ShowPanel = Config.Bind("Display", "ShowPanel", true, "Show the live stats panel in the top-left corner (needs ShowOverlay).");
-            PanelKey = Config.Bind("Keys", "PanelKey", KeyCode.F9, "Key that shows or hides the live stats panel.");
+            ShowPanel = Config.Bind("Display", "ShowPanel", true, "Expand the logger panel (false = collapsed to its title bar).");
+            PanelX = Config.Bind("Display", "PanelX", 12f, "Logger panel position from the left edge, in 1080p reference pixels. Drag the title bar to change it.");
+            PanelY = Config.Bind("Display", "PanelY", -170f, "Logger panel position from the top edge (negative = down), in 1080p reference pixels. Drag the title bar to change it.");
+            PanelKey = Config.Bind("Keys", "PanelKey", KeyCode.F9, "Key that expands or collapses the logger panel.");
             RealPopupStats = Config.Bind("Display", "RealPopupStats", true, "Replace plot popups with a card showing the stats combat actually uses (caps, attack schedule, frame rate, game speed).");
             RealStatsKey = Config.Bind("Keys", "RealStatsKey", KeyCode.F10, "Key that switches plot popups between real stats and the game's numbers.");
 
@@ -69,6 +72,7 @@ namespace NineKingsCombatLog
             DontDestroyOnLoad(go);
             go.hideFlags = HideFlags.HideAndDontSave;
             go.AddComponent<Runner>();
+            go.AddComponent<LogPanel>();
             StatCard.Create(go);
 
             Logger.LogInfo(Name + " " + Version + " loaded. Logging to " + Log.FilePath + (PatchFailures.Count > 0 ? " (failed patches: " + string.Join(",", PatchFailures.ToArray()) + ")" : ""));

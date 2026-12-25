@@ -29,7 +29,7 @@ Files are usually a few MB per battle; a long stall with periodic snapshots can 
 
 ### In-game panel
 
-A panel in the top-left corner shows what is being collected, updated once per real second during a battle. **F9** hides or shows it (config `Display.ShowPanel`, key `Keys.PanelKey`). It shows:
+A styled panel shows what is being collected, updated once per real second during a battle. Drag its title bar to move it anywhere (the position is saved, config `Display.PanelX` / `Display.PanelY`); the default sits below the gold counter. Click the **–** button or press **F9** to collapse it to the title bar (config `Display.ShowPanel`, key `Keys.PanelKey`). It shows:
 
 - battle number, year, wave type and enemy king; game time; seconds until stalemate mode, or how long it has run and its tick count
 - the counted alive numbers (`AlliesAlive`, `EnemiesAlive`), and a warning when enemies march on the castle
@@ -87,7 +87,7 @@ sh scripts/install.sh
    "/Users/<you>/Library/Application Support/Steam/steamapps/common/9 Kings/CombatLog.app" %command%
    ```
 
-5. Start the game from Steam. A small line at the top-left reads "Combat logger 0.6.0 | F8: snapshot | F10: popups real | multiplayer blocked", with the stats panel below it. `BepInEx/LogOutput.log` should contain `9 Kings Combat Logger 0.6.0 loaded`.
+5. Start the game from Steam. A panel titled "Combat logger 0.7.0" appears on the left, below the gold counter. `BepInEx/LogOutput.log` should contain `9 Kings Combat Logger 0.7.0 loaded`.
 
 **Why a launcher app?** Steam on Apple Silicon runs a shell-script launch option under Rosetta (x86_64). Steam opens an app bundle natively, so `CombatLog.app` starts the game as arm64 with BepInEx's Doorstop loader attached. Running natively matters here, because frame rate changes how combat plays out. The approach comes from [rashadnaqeeb/9kings-access](https://github.com/rashadnaqeeb/9kings-access) (MIT).
 
