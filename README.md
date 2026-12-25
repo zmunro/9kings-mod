@@ -18,6 +18,7 @@ One JSON object per line (JSONL) in `<game folder>/BepInEx/NineKingsCombatLog/co
 | `stalemate_start` / `stalemate_stop` | stalemate begins / ends | battle time and counters |
 | `stalemate_tick` | every tick | how many units the tick hit per side, how many were immune, coat-blocked or unchanged (and their unit classes), HP removed, kills |
 | `death` | each death | unit class, card, side, flags, whether it lowered the alive counter, whether its position was finite; the killer (hit author's class, card, plot, finite position) or, with no hit, the game call path that killed it. Hourglass blasts and Exploder explosions pass no author, so the logger credits the attack in progress; an Exploder killed by its own blast shows as `self-destruct:Exploder`. Combustion bursts (a dying unit hitting its own side) are credited to whoever applied the combustion, as `Hourglass(combustion)` and so on |
+| `hg_attack` | each Hourglass attack (first 200 per battle) | plot, battle time, time since its previous attack, attack delay, how late it fired, attackCount (missed attacks caught up, which multiplies the damage), time until its next attack, frame time, game speed, fps, hits and kills it caused |
 | `castle_hit` | first 200 hits on a castle per battle, and the killing blow | raw damage, crit, HP before/after, max HP, attacker class, card, plot, side and finite position |
 | `reactor`, `reactor_troop_sample` | battle start, first Reactor spawn | each Reactor's displayed stats (which its troops copy) and the first troop's real combat stats |
 | `base_setup_attack` | wave start | which attack holds each base's single attack slot (castle or Warlord) |
@@ -87,7 +88,7 @@ sh scripts/install.sh
    "/Users/<you>/Library/Application Support/Steam/steamapps/common/9 Kings/CombatLog.app" %command%
    ```
 
-5. Start the game from Steam. A panel titled "Combat logger 0.7.4" appears on the left, below the gold counter. `BepInEx/LogOutput.log` should contain `9 Kings Combat Logger 0.7.4 loaded`.
+5. Start the game from Steam. A panel titled "Combat logger 0.7.5" appears on the left, below the gold counter. `BepInEx/LogOutput.log` should contain `9 Kings Combat Logger 0.7.5 loaded`.
 
 **Why a launcher app?** Steam on Apple Silicon runs a shell-script launch option under Rosetta (x86_64). Steam opens an app bundle natively, so `CombatLog.app` starts the game as arm64 with BepInEx's Doorstop loader attached. Running natively matters here, because frame rate changes how combat plays out. The approach comes from [rashadnaqeeb/9kings-access](https://github.com/rashadnaqeeb/9kings-access) (MIT).
 
