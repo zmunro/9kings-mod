@@ -89,4 +89,30 @@ Class, method and field names, and formulas only. No decompiled code.
 
 ## B. From captured logs
 
-*(Filled in after the first stalled-fight capture.)*
+### Capture 1: Year 162 (endless cycle 12), King of Greed vs King of Nomads, logger 0.1.0
+
+Setup: three Mercenary plots, one Reactor (217 rainbow cards, troops at the 999 cap, displayed walk speed 1e300), the Palace castle. **Auto Attack off and no clicking**, so the castle never fired. Two F8 snapshots, at 25.7 and 75.6 game seconds.
+
+What happened:
+
+- 0–25 s: normal fighting. Enemies fell from 999 to 392. The Mercenaries all died.
+- By ~9 s every Reactor troop had a non-finite position. From 25.7 s both snapshots show the same state:
+  - **Allies:** 999 alive, all Reactor troops (Replicator 150, Dwarf 133, Scapegoat 124, Leech 123, Ogre 122, Golem 120, Slime 115, Hound 112). All had position NaN, HP 1e300, `IsAlive` without Ignored/Invisible, so they were counted (`AlliesAlive = 999`).
+  - **Enemies:** 392 alive (Archer "Warlord_Enemy" 229, Soldier 102, Mob 61), HP 1e9, all at finite positions, all targetable, all counted, and **all idle**: flags `IsAlive|ReachedTarget|IsEnemy`, no `HasTarget` or `HasAttackEntity`.
+  - `enemiesToCastle` stayed false.
+- 26–200 s: zero hits, zero kills, `EnemiesAlive` fixed at 392. Kills resumed at ~220 s, probably from the player's castle (not confirmed).
+- The game's stalemate mode had not started by 232 s. In this build `StalemateStart` is 300 game seconds after combat start (logged option; the asset default is 90). After that each tick removes `StalemateDamagePercentage` = 2% of every unit's current HP.
+
+Why it stalls, matching H1 in the code:
+
+1. Reactor troops get walk speed above float max, so `TroopMovementJob` makes their positions NaN.
+2. A NaN position makes every distance comparison in the nearest pickers false, so no enemy ever selects one as a target.
+3. The NaN troops are still alive and counted, so `AlliesAlive > 0` and enemies never switch to marching on the castle.
+4. With no target and no march order, enemies stand still. The NaN troops can't reach anything either (`IsEnemyOnAttackRange` is false with NaN).
+5. Only the castle can break it: every castle fires an area blast at the nearest or a random enemy, with no range limit. It fires on its own only with Auto Attack on (or Mothership's forced auto-attack). Otherwise the stall lasts until stalemate ticks wear down enemy HP.
+
+Side findings from the same session:
+
+- If no allies are alive when the Reactor fires (`EnemiesStartedGoingToCastle`), its troops spawn display-only: `IgnoredByEnemies`, not counted. Enemies then walk to the castle (Year 134 and 135 losses after ~2.5 s). Plot troops alive at the first Reactor volley (Mercenaries, Demons) prevent this.
+- Up to 888 enemies per battle also got NaN positions in earlier fights, and were still killed. Logger 0.2.0+ records the killer to explain how.
+
