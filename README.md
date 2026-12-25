@@ -27,6 +27,21 @@ One JSON object per line (JSONL) in `<game folder>/BepInEx/NineKingsCombatLog/co
 
 Files are usually a few MB per battle; a long stall with periodic snapshots can reach tens of MB.
 
+### In-game panel
+
+A panel in the top-left corner shows what is being collected, updated once per real second during a battle. **F9** hides or shows it (config `Display.ShowPanel`, key `Keys.PanelKey`). It shows:
+
+- battle number, year, wave type and enemy king; game time; seconds until stalemate mode, or how long it has run and its tick count
+- the counted alive numbers (`AlliesAlive`, `EnemiesAlive`), and a warning when enemies march on the castle
+- idle units (no target) per side
+- units with broken (NaN) positions per side and among Reactor troops; units locked on a broken target; Thieves and Elves; units faster than float max
+- Reactor troops alive, idle, spawned and skipped at the cap
+- this battle's kills, deaths, hits and Steel Coat blocks, and the last second's hits, kills and castle shots
+- hits and damage taken by the castle, with the top attackers
+- enemy kills by killer, and separately for enemies at broken positions
+
+Between battles it shows a summary of the last battle.
+
 ## Requirements
 
 - A Mac with 9 Kings from Steam (tested target: 1.0.5, Apple Silicon; Intel works too).
@@ -57,7 +72,7 @@ sh scripts/install.sh
    "/Users/<you>/Library/Application Support/Steam/steamapps/common/9 Kings/CombatLog.app" %command%
    ```
 
-5. Start the game from Steam. A small line at the top-left reads "Combat logger 0.3.0 | F8: snapshot | multiplayer blocked". `BepInEx/LogOutput.log` should contain `9 Kings Combat Logger 0.3.0 loaded`.
+5. Start the game from Steam. A small line at the top-left reads "Combat logger 0.4.0 | F8: snapshot | multiplayer blocked", with the stats panel below it. `BepInEx/LogOutput.log` should contain `9 Kings Combat Logger 0.4.0 loaded`.
 
 **Why a launcher app?** Steam on Apple Silicon runs a shell-script launch option under Rosetta (x86_64). Steam opens an app bundle natively, so `CombatLog.app` starts the game as arm64 with BepInEx's Doorstop loader attached. Running natively matters here, because frame rate changes how combat plays out. The approach comes from [rashadnaqeeb/9kings-access](https://github.com/rashadnaqeeb/9kings-access) (MIT).
 

@@ -118,6 +118,7 @@ namespace NineKingsCombatLog
         public static void End(string why)
         {
             if (!Active) return;
+            try { Panel.BattleEnded(why); } catch (Exception e) { Plugin.Once("panelEnd", e); }
             Active = false;
             string status = null;
             try { status = Wave.GetCurrentWaveType()?.Status.ToString(); } catch { }

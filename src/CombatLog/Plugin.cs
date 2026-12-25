@@ -14,13 +14,15 @@ namespace NineKingsCombatLog
     {
         public const string Guid = "ninekings.combatlog";
         public const string Name = "9 Kings Combat Logger";
-        public const string Version = "0.3.0";
+        public const string Version = "0.4.0";
 
         internal static new ManualLogSource Logger;
         internal static ConfigEntry<bool> VerboseHits;
         internal static ConfigEntry<bool> ShowOverlay;
         internal static ConfigEntry<float> StalemateSnapshotEvery;
         internal static ConfigEntry<KeyCode> SnapshotKey;
+        internal static ConfigEntry<bool> ShowPanel;
+        internal static ConfigEntry<KeyCode> PanelKey;
         internal static readonly List<string> PatchFailures = new List<string>();
         private static readonly HashSet<string> _once = new HashSet<string>();
 
@@ -31,6 +33,8 @@ namespace NineKingsCombatLog
             ShowOverlay = Config.Bind("Display", "ShowOverlay", true, "Show a small status line in the top-left corner.");
             StalemateSnapshotEvery = Config.Bind("Logging", "StalemateSnapshotEverySeconds", 60f, "During a stalemate, take an automatic full snapshot every this many game seconds (0 = off).");
             SnapshotKey = Config.Bind("Keys", "SnapshotKey", KeyCode.F8, "Key that writes a full snapshot of every unit.");
+            ShowPanel = Config.Bind("Display", "ShowPanel", true, "Show the live stats panel in the top-left corner (needs ShowOverlay).");
+            PanelKey = Config.Bind("Keys", "PanelKey", KeyCode.F9, "Key that shows or hides the live stats panel.");
 
             string dir = Path.Combine(Paths.BepInExRootPath, "NineKingsCombatLog");
             Log.Open(dir);

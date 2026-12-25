@@ -14,24 +14,28 @@ namespace NineKingsCombatLog
         private float _maxDt, _maxUnscaledDt;
         private bool _legacyInputBroken;
         private Key _key = Key.F8;
+        private Key _panelKey = Key.F9;
         private string _status = "";
         private float _statusUntil;
 
         private void Start()
         {
             if (Enum.TryParse(Plugin.SnapshotKey.Value.ToString(), out Key k)) _key = k;
+            if (Enum.TryParse(Plugin.PanelKey.Value.ToString(), out Key pk)) _panelKey = pk;
         }
 
-        private bool SnapshotPressed()
+        private bool SnapshotPressed() => Pressed(_key, Plugin.SnapshotKey.Value);
+
+        private bool Pressed(Key key, KeyCode legacy)
         {
             try
             {
                 var kb = Keyboard.current;
-                if (kb != null) return kb[_key].wasPressedThisFrame;
+                if (kb != null) return kb[key].wasPressedThisFrame;
             }
             catch { }
             if (_legacyInputBroken) return false;
-            try { return UnityEngine.Input.GetKeyDown(Plugin.SnapshotKey.Value); }
+            try { return UnityEngine.Input.GetKeyDown(legacy); }
             catch { _legacyInputBroken = true; return false; }
         }
 
@@ -42,6 +46,11 @@ namespace NineKingsCombatLog
                 _frames++;
                 if (Time.deltaTime > _maxDt) _maxDt = Time.deltaTime;
                 if (Time.unscaledDeltaTime > _maxUnscaledDt) _maxUnscaledDt = Time.unscaledDeltaTime;
+
+                if (Pressed(_panelKey, Plugin.PanelKey.Value))
+                {
+                    Plugin.ShowPanel.Value = !Plugin.ShowPanel.Value;
+                }
 
                 if (SnapshotPressed())
                 {
@@ -137,6 +146,15 @@ namespace NineKingsCombatLog
              .D("minXA", minXA).D("maxXA", maxXA).D("minXE", minXE).D("maxXE", maxXE);
             Stats.Sec.WriteTo(j);
             j.Write();
+
+            Panel.Update(new Panel.Sample
+            {
+                Fps = span > 0 ? _frames / span : 0,
+                LiveA = liveA, LiveE = liveE, IdleA = idleA, IdleE = idleE,
+                ReactorAlive = reactorAlive, ReactorIdle = reactorIdle,
+                NonFiniteA = nonFiniteA, NonFiniteE = nonFiniteE, NonFiniteReactor = nonFiniteReactor,
+                LockedOnNonFinite = lockedOnNonFinite, ThiefElf = randomPickers, SpeedAboveFloatMax = hugeSpeed
+            });
         }
 
         private void OnApplicationFocus(bool focus)
@@ -171,7 +189,12 @@ namespace NineKingsCombatLog
             if (Plugin.PatchFailures.Count > 0) text += " | " + Plugin.PatchFailures.Count + " hook(s) failed";
             if (Time.realtimeSinceStartup < _statusUntil) text += " | " + _status;
             if (Time.realtimeSinceStartup - Blocked.LastTime < 10f) text = "Multiplayer is disabled while the combat logger is installed. " + text;
-            GUI.Label(new Rect(8, 4, 1200, 22), text);
+            if (Plugin.ShowPanel.Value)
+            {
+                try { Panel.Draw(text + " | " + Plugin.PanelKey.Value + ": hide panel"); return; }
+                catch (Exception e) { Plugin.Once("panel", e); }
+            }
+            GUI.Label(new Rect(8, 4, 1200, 22), text + " | " + Plugin.PanelKey.Value + ": show panel");
         }
     }
 }
