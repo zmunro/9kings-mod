@@ -123,3 +123,11 @@ Side findings from the same session:
 - If no allies are alive when the Reactor fires (`EnemiesStartedGoingToCastle`), its troops spawn display-only: `IgnoredByEnemies`, not counted. Enemies then walk to the castle (Year 134 and 135 losses after ~2.5 s). Plot troops alive at the first Reactor volley (Mercenaries, Demons) prevent this.
 - Up to 888 enemies per battle also got NaN positions in earlier fights, and were still killed. Logger 0.2.0+ records the killer to explain how.
 
+### Capture 2: Year 165, King of Greed vs King of Stone, castle = Stronghold (after Randomify), logger 0.1.0
+
+A castle-proof stall: the remaining enemies themselves had non-finite positions.
+
+- In stalemate at 457 s: 140 enemies alive, **all 140 at NaN positions**, all `HasAttackEntity`, locked on Reactor troops (Dwarf, Leech) that are also NaN. `enemiesUnreachable` = 140. 999 Reactor allies, all NaN.
+- All 140 were "Ballista_Enemy" (class `Balista`) at about 1.04e8 HP, falling 2% per stalemate tick. Kills: none from units or the castle.
+- How enemies catch it: `GetNearestHelper_Search` (Burst, strict `<`) can't select a target that is already NaN. But a Ballista can pick a Reactor troop in the first frames, while it is still finite, and keep it as `m_AttackEntity`. The target then goes NaN, and the Ballista moving toward it goes NaN too.
+- No castle can end this. Stronghold towers (`StrongholdTower.SetAttackEntity` → `GetNearestEnemy`) skip NaN units. The Palace's area blast would land at a NaN point and `OverlapCollider` hits nothing. Only stalemate ticks finish it: from 1.04e8 HP, about 770 more ticks.
