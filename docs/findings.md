@@ -149,3 +149,14 @@ Run of 2026-12-25 (battles 27–104, mostly 3x speed, Hourglass at attack delay 
 - **Schedule:** after each attack the next one was scheduled 0.22–0.27 s ahead (2.0–2.4 delays), as the double advance predicts.
 - **Late-game battles:** the first attack fires on the battle's first update (about 0.05–0.1 s) and hits nothing. The second clears the wave. Its gap after the first was 0.25 s when frames were smooth. Battle start often brings one long frame (65–85 ms real, 0.2–0.25 game s at 3x). That pushed the clearing blast to 0.3–0.5 s, and when it fired more than one delay late, `attackCount` was 2, so that blast did double damage.
 - **Reactor troops:** all 199 sampled troops at full Reactor stats had attack delay 0.0100001 s = 1 / 99.999. The Reactor's displayed attack speed is 99.999, and its troops take 1 / that, so in practice they are limited to about 100 attacks per second. This contradicts "no attack-rate floor" in the caps write-up: there is no type floor, but the displayed speed they copy is capped at 99.999.
+
+## Capture 3: Hourglass build stalls at 1x (battle 116, Year 98, logger 0.7.6, two F8 snapshots)
+
+Setup: King of Time, endless. Hourglass at its 1/9 s floor, Reactor with 46 rays (46 Jack of Rainbows cards), 367 Piercing Demons (added three battles earlier), Bastion castle, Auto Attack off.
+
+- **Battles 104–115 at 3x:** each ended in about 1.3 s. The Hourglass's second attack (about 0.25 s in) cleared the wave. In battles 113–115 most kills came from combustion bursts after that blast.
+- **Battle 116 at 1x:** by the first sample (0.33 game s), all 999 enemies and all 367 Piercing Demons had NaN positions, plus 55 Reactor troops (all 131 Scapegoats by the snapshot). The Hourglass attacked once (its usual wasted first attack) and never again: it targets the nearest enemy, and the nearest-enemy search skips NaN units. With no target it can't attack.
+- **Stall:** for 26 game seconds nothing was hit. 830 of the 999 Reactor troops were finite but idle (no reachable enemy), and every unit on both sides was locked onto a NaN target (1,535). Enemies couldn't reach the castle.
+- **End:** two manual castle shots (Bastion rifts) at 26.4 s killed all 999 NaN enemies at once. Castle attacks reach NaN units.
+- **Why 1x and not 3x (inference):** both the Hourglass schedule and NaN spreading are measured in game time, but spreading happens per update. At 1x there are three times as many frames per game second, so targets lock and positions break three times as fast relative to the Hourglass's fixed 0.25 s. At 3x the blast won the race; at 1x the contagion did.
+- **Spread chain:** Reactor troops break (walk speed above float max) → enemies locked onto them go NaN → Piercing Demons locked onto those enemies go NaN. The Demons have normal stats (walk 16, HP capped at 1e9); they broke only through their targets.
