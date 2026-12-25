@@ -103,6 +103,13 @@ What happened:
 - 26–200 s: zero hits, zero kills, `EnemiesAlive` fixed at 392. Kills resumed at ~220 s, probably from the player's castle (not confirmed).
 - The game's stalemate mode had not started by 232 s. In this build `StalemateStart` is 300 game seconds after combat start (logged option; the asset default is 90). After that each tick removes `StalemateDamagePercentage` = 2% of every unit's current HP.
 
+Stalemate phase (same battle; 14 snapshots in all: 4 from F8, 10 automatic):
+
+- `stalemate_start` at 300.1 game seconds, as `StalemateStart = 300` predicts. Castle clicks earlier in the fight didn't delay it. Ticks then came about once per game second.
+- **Enemies:** each tick removed 2% of current HP. Max enemy HP fell from 1e9 to about 194,000 by 748 s, and 343 enemies were still alive then.
+- **Reactor troops lost nothing.** Every tick recorded "no HP change" for all 999. Tick damage is 2% of 1e300, which `Entity.Damage` clamps to `StrengthCap` (1e9), and 1e300 − 1e9 rounds back to 1e300 in double precision. Under stalemate they are effectively immortal.
+- Ending: `Entity.Damage` deals at least 1 per hit (`Math.Max(damage × receivedDamageMultiplier, 1) × WaveDamageMultiplier`). So a 1e9-HP enemy loses 2% per tick until about 50 HP, then 1 per tick: roughly 880 ticks after stalemate start, about 1,180 game seconds into the battle. Not observed to the end; the player finished it by hand (32 enemies left at 841 s).
+
 Why it stalls, matching H1 in the code:
 
 1. Reactor troops get walk speed above float max, so `TroopMovementJob` makes their positions NaN.
