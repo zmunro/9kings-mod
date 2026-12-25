@@ -12,6 +12,8 @@ namespace NineKingsCombatLog
         public long HourglassPulses, CastleFires, WarlordFires;
         public long StalemateTicks, Deaths, DeathsUncounted;
         public readonly Dictionary<string, long> KillsByClass = new Dictionary<string, long>();
+        public readonly Dictionary<string, long> EnemyKillers = new Dictionary<string, long>();
+        public readonly Dictionary<string, long> NonFiniteEnemyKillers = new Dictionary<string, long>();
 
         public void Reset()
         {
@@ -22,6 +24,8 @@ namespace NineKingsCombatLog
             HourglassPulses = CastleFires = WarlordFires = 0;
             StalemateTicks = Deaths = DeathsUncounted = 0;
             KillsByClass.Clear();
+            EnemyKillers.Clear();
+            NonFiniteEnemyKillers.Clear();
         }
 
         public void WriteTo(J j)

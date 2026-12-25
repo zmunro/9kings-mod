@@ -112,8 +112,12 @@ namespace NineKingsCombatLog
     {
         public static double StrengthCap = 1e9;
 
-        static void Prefix(Entity __instance, out HitState __state)
+        // Hits in progress (Damage can nest, e.g. explosions), so a death inside a hit knows who dealt it.
+        internal static readonly System.Collections.Generic.List<Entity> Authors = new System.Collections.Generic.List<Entity>();
+
+        static void Prefix(Entity __instance, Entity author, out HitState __state)
         {
+            Authors.Add(author);
             __state.Hp = __instance.CurrentHP;
             __state.Coat = __instance.PlayData != null ? __instance.PlayData.steelCoatPower : 0;
             __state.Alive = (__instance._data.flags & (TroopJobFlags.IsAlive | TroopJobFlags.Disposed)) == TroopJobFlags.IsAlive;
@@ -168,6 +172,12 @@ namespace NineKingsCombatLog
                 }
             }
             catch (Exception e) { Plugin.Once("dmg", e); }
+        }
+
+        static Exception Finalizer(Exception __exception)
+        {
+            if (Authors.Count > 0) Authors.RemoveAt(Authors.Count - 1);
+            return __exception;
         }
     }
 
@@ -226,6 +236,37 @@ namespace NineKingsCombatLog
                 string cls = (troop.IsEnemy ? "E:" : "A:") + troop.GetType().Name;
                 Stats.Battle.KillsByClass.TryGetValue(cls, out long n);
                 Stats.Battle.KillsByClass[cls] = n + 1;
+                // Who killed it: the author of the hit in progress, else the call path into DiedEntity.
+                bool posFinite = Snapshot.Finite(troop.Position);
+                var authors = P_EntityDamage.Authors;
+                bool viaHit = authors.Count > 0;
+                Entity a = viaHit ? authors[authors.Count - 1] : null;
+                string killer = null, kCard = null, kPlot = null, path = null;
+                bool kReactor = false, kFinite = true;
+                if (a != null)
+                {
+                    kReactor = Battle.IsReactorTroop(a as Troop);
+                    killer = a.GetType().Name + (kReactor ? "(reactor)" : "");
+                    kCard = a.CardScriptable != null ? a.CardScriptable.name : null;
+                    kPlot = Snapshot.AreaName(a);
+                    kFinite = Snapshot.Finite(a.Position);
+                }
+                else
+                {
+                    path = CallPath();
+                    killer = viaHit ? "hit:no-author" : "path:" + path;
+                }
+                if (troop.IsEnemy)
+                {
+                    string key = killer ?? "?";
+                    Stats.Battle.EnemyKillers.TryGetValue(key, out long kc);
+                    Stats.Battle.EnemyKillers[key] = kc + 1;
+                    if (!posFinite)
+                    {
+                        Stats.Battle.NonFiniteEnemyKillers.TryGetValue(key, out long kn);
+                        Stats.Battle.NonFiniteEnemyKillers[key] = kn + 1;
+                    }
+                }
                 // Log every enemy death, and ally deaths individually only when few (reactor troops can be thousands).
                 if (troop.IsEnemy || Stats.Battle.Deaths < 2000 || !counted)
                 {
@@ -233,10 +274,44 @@ namespace NineKingsCombatLog
                         .S("cls", troop.GetType().Name).S("card", troop.CardScriptable != null ? troop.CardScriptable.name : null)
                         .B("enemy", troop.IsEnemy).B("reactorTroop", Battle.IsReactorTroop(troop)).I("cluster", troop.clusterSize)
                         .S("flags", Snapshot.Flags(f)).I("aliveBefore", __state).I("aliveAfter", after).B("counted", counted)
-                        .V("pos", troop.Position).Write();
+                        .V("pos", troop.Position).B("posFinite", posFinite)
+                        .B("viaHit", viaHit).S("killer", killer).S("killerCard", kCard).S("killerPlot", kPlot)
+                        .B("killerReactorTroop", kReactor).B("killerPosFinite", kFinite).S("path", path).Write();
                 }
             }
             catch (Exception e) { Plugin.Once("died", e); }
+        }
+
+        static readonly System.Collections.Generic.Dictionary<string, string> PathCache = new System.Collections.Generic.Dictionary<string, string>();
+
+        /// <summary>The game methods above DiedEntity (Troop.OnDeath, Entity.Die, ...), first five, skipping this plugin and Harmony.</summary>
+        static string CallPath()
+        {
+            try
+            {
+                var frames = new System.Diagnostics.StackTrace(2, false).GetFrames();
+                var sb = new System.Text.StringBuilder();
+                int n = 0;
+                if (frames != null)
+                    foreach (var fr in frames)
+                    {
+                        var m = fr.GetMethod();
+                        if (m == null) continue;
+                        string t = m.DeclaringType != null ? m.DeclaringType.Name : "?";
+                        string ns = m.DeclaringType != null ? m.DeclaringType.Namespace ?? "" : "";
+                        if (ns.StartsWith("NineKingsCombatLog") || ns.StartsWith("HarmonyLib") || t == "Wave" && m.Name.Contains("DiedEntity")) continue;
+                        string name = m.Name;
+                        int i = name.IndexOf("DMD<"); // patched methods: "DMD<Type::Method>"
+                        if (i >= 0) { name = name.Substring(i + 4).TrimEnd('>'); t = ""; }
+                        if (sb.Length > 0) sb.Append('<');
+                        sb.Append(t.Length > 0 ? t + "." + name : name);
+                        if (++n >= 5) break;
+                    }
+                string key = sb.ToString();
+                if (!PathCache.TryGetValue(key, out var cached)) { PathCache[key] = key; cached = key; }
+                return cached;
+            }
+            catch { return "?"; }
         }
     }
 

@@ -128,18 +128,25 @@ namespace NineKingsCombatLog
              .D("stalemateStop", StalemateStop >= 0 ? StalemateStop - StartTime : -1)
              .I("maxReactorSpawned", MaxReactorSpawned).I("reactorTroopsTotal", ReactorTroops.Count);
             Stats.Battle.WriteTo(j);
+            j.R("killsByClass", Obj(Stats.Battle.KillsByClass));
+            j.R("enemyKillers", Obj(Stats.Battle.EnemyKillers));
+            j.R("nonFiniteEnemyKillers", Obj(Stats.Battle.NonFiniteEnemyKillers));
+            j.Write();
+            Log.Flush();
+        }
+
+        static string Obj(System.Collections.Generic.Dictionary<string, long> d)
+        {
             var sb = new System.Text.StringBuilder("{");
             bool first = true;
-            foreach (var kv in Stats.Battle.KillsByClass)
+            foreach (var kv in d)
             {
                 if (!first) sb.Append(',');
                 first = false;
                 J.Esc(sb, kv.Key);
                 sb.Append(':').Append(kv.Value);
             }
-            j.R("killsByClass", sb.Append('}').ToString());
-            j.Write();
-            Log.Flush();
+            return sb.Append('}').ToString();
         }
 
         /// <summary>One line per Reactor building: its displayed stats are what its troops get.</summary>

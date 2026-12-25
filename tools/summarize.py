@@ -71,6 +71,11 @@ def main(path):
             print(f"  totals: kills {en.get('kills')} deaths {en.get('deaths')} uncounted {en.get('deathsUncounted')} immune hits {en.get('immune')} "
                   f"coat blocks {en.get('coat')} reactor rays {en.get('rxRays')} spawned {en.get('rxSpawn')} skipped@cap {en.get('rxSkip')} maxSpawned {en.get('maxReactorSpawned')} "
                   f"hourglass pulses {en.get('hgPulse')} castle {en.get('castle')} warlord {en.get('warlord')}")
+            for key, label in (("enemyKillers", "enemy kills by killer"), ("nonFiniteEnemyKillers", "  of which at NaN/Inf position")):
+                kk = en.get(key)
+                if kk:
+                    top = sorted(kk.items(), key=lambda kv: -kv[1])[:6]
+                    print(f"  {label}: " + ", ".join(f"{k} {v}" for k, v in top))
         rs = d.get("reactor_troop_sample")
         if rs:
             print(f"  reactor troop: hp {fmt(rs.get('hp'))} walk {fmt(rs.get('walk'))} jobSpeed {fmt(rs.get('jobSpeed'))} aboveFloatMax {rs.get('speedAboveFloatMax')} coat {rs.get('coat')} atkDelay {fmt(rs.get('atkDelay'))}")

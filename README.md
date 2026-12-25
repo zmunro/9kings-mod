@@ -56,7 +56,7 @@ sh scripts/install.sh
    "/Users/<you>/Library/Application Support/Steam/steamapps/common/9 Kings/CombatLog.app" %command%
    ```
 
-5. Start the game from Steam. A small line at the top-left reads "Combat logger 0.1.0 | F8: snapshot | multiplayer blocked". `BepInEx/LogOutput.log` should contain `9 Kings Combat Logger 0.1.0 loaded`.
+5. Start the game from Steam. A small line at the top-left reads "Combat logger 0.2.0 | F8: snapshot | multiplayer blocked". `BepInEx/LogOutput.log` should contain `9 Kings Combat Logger 0.2.0 loaded`.
 
 **Why a launcher app?** Steam on Apple Silicon runs a shell-script launch option under Rosetta (x86_64). Steam opens an app bundle natively, so `CombatLog.app` starts the game as arm64 with BepInEx's Doorstop loader attached. Running natively matters here, because frame rate changes how combat plays out. The approach comes from [rashadnaqeeb/9kings-access](https://github.com/rashadnaqeeb/9kings-access) (MIT).
 
