@@ -54,12 +54,10 @@ namespace NineKingsCombatLog
             return v.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
         }
 
-        static void Set(TMP_Text t, string hex, string real, string shown, string note)
+        static void Set(TMP_Text t, string hex, string real, string tag = null)
         {
-            if (t == null || !t.gameObject.activeSelf && string.IsNullOrEmpty(t.text)) return;
-            string val = "<color=#" + hex + ">" + real + "</color>";
-            if (!string.IsNullOrEmpty(note)) val += " <color=#B8B8B8><size=75%>" + note + "</size></color>";
-            if (!string.IsNullOrEmpty(shown) && shown != real) val += " <color=#8C8C8C><size=70%>(UI " + shown + ")</size></color>";
+            if (t == null) return;
+            string val = "<color=#" + hex + ">" + real + (string.IsNullOrEmpty(tag) ? "" : " (" + tag + ")") + "</color>";
             string text = t.text ?? "";
             t.text = FirstValue.IsMatch(text) ? FirstValue.Replace(text, val.Replace("$", "$$"), 1) : text + " " + val;
         }
@@ -89,46 +87,33 @@ namespace NineKingsCombatLog
             int bundle = 1;
             try { if (first is Troop t0) bundle = t0.clusterSize + 1; } catch { }
 
-            // Health
+            // Health: per unit, after the cap (bundle cap shared by the bundle). Reactor troops: no cap.
             var hpText = tr.Field("m_Health").GetValue<TMP_Text>();
             if (hpText != null)
             {
                 double shown = args.health;
-                if (kind == Kind.Reactor)
-                    Set(hpText, hex, N(Math.Min(SafeSat(shown), 1e300)), N(shown), "per Reactor troop, no cap");
+                if (kind == Kind.Reactor) Set(hpText, hex, N(Math.Min(SafeSat(shown), 1e300)));
                 else if (kind == Kind.Troop)
                 {
-                    double bundleHp = Math.Min(shown * bundle, hpCap);
-                    double perUnit = bundleHp / bundle;
-                    string note = shown * bundle > hpCap ? "capped" : null;
-                    if (bundle > 1) note = (note != null ? note + ", " : "") + "bundle of " + bundle + ": " + N(bundleHp);
-                    Set(hpText, hex, N(perUnit), N(shown), note);
+                    bool capped = shown * bundle > hpCap;
+                    Set(hpText, hex, N(Math.Min(shown * bundle, hpCap) / bundle), capped ? "MAX" : null);
                 }
-                else if (kind == Kind.Building)
-                    Set(hpText, hex, "never damaged", N(shown), null);
             }
 
-            // Damage per hit
+            // Damage per hit, after the receiver's cap. Troop bundles hit as one.
             var atkText = tr.Field("m_Attack").GetValue<TMP_Text>();
             if (atkText != null)
             {
                 double shown = args.attackStrength;
-                if (double.IsPositiveInfinity(shown))
-                    Set(atkText, hex, "Infinity", null, "instakill, skips the cap");
+                if (double.IsPositiveInfinity(shown)) Set(atkText, hex, "Infinity");
                 else
                 {
                     double raw = shown * (kind == Kind.Troop ? bundle : 1);
-                    double hit = Math.Min(raw, strengthCap);
-                    string note = raw >= strengthCap ? "per hit, capped" : "per hit";
-                    if (kind == Kind.Troop && bundle > 1) note += ", bundle of " + bundle;
-                    double crit = args.CriticalDamageMultiplier;
-                    if (raw < strengthCap && args.critChance01 > 0 && crit > 1)
-                        note += ", crit " + N(Math.Min(raw * crit, strengthCap)) + (raw * crit >= strengthCap ? " (capped)" : "");
-                    Set(atkText, hex, N(hit), N(shown), note);
+                    Set(atkText, hex, N(Math.Min(raw, strengthCap)), raw >= strengthCap ? "MAX" : null);
                 }
             }
 
-            // Hits per second
+            // Hits per game second: type cap, double advance, frame rate, game speed, troop update budget.
             var spdText = tr.Field("m_AttackSpeed").GetValue<TMP_Text>();
             if (spdText != null && args.attackSpeed > 0)
             {
@@ -136,53 +121,36 @@ namespace NineKingsCombatLog
                 double cap = kind == Kind.Troop ? 31 : kind == Kind.Hourglass ? 9 : kind == Kind.Reactor ? double.PositiveInfinity : 51;
                 double nominal = Math.Min(shown, cap);
                 float ts = Mathf.Max(Time.timeScale, 0.01f);
-                double fps = Math.Max(Fps, 1);
+                double perFrameGame = Math.Max(Fps, 1) / ts;
                 int n = 0;
                 try { n = Wave.Entities?.Count ?? 0; } catch { }
-                double perFrameGame = fps / ts; // updates per game second for something that updates every frame
                 double eff;
-                string how;
-                if (kind == Kind.Castle)
-                {
-                    eff = Math.Min(nominal, perFrameGame);
-                    how = eff < nominal ? "frame-limited" : "single schedule";
-                }
+                if (kind == Kind.Castle) eff = Math.Min(nominal, perFrameGame);
                 else
                 {
                     bool troopUpdates = kind == Kind.Troop || kind == Kind.Reactor;
                     double every = troopUpdates ? Math.Max(1, Math.Ceiling(n / upf)) : 1;
-                    double updates = perFrameGame / every;
-                    double sched = nominal / 2.2; // double advance + mean jitter
-                    eff = Math.Min(sched, updates);
-                    how = eff < sched ? "frame-limited" : (nominal < shown ? "type cap " + N(cap) + ", double advance" : "double advance");
-                    if (kind == Kind.Reactor) how = "Reactor troops, " + how;
+                    eff = Math.Min(nominal / 2.2, perFrameGame / every);
                 }
-                string real = "~" + N(eff) + " / game s";
-                string note = "~" + N(eff * ts) + " / real s @ " + N(fps) + " fps, x" + N(ts) + ", " + how;
-                Set(spdText, hex, real, N(shown), note);
+                Set(spdText, hex, N(eff));
             }
 
-            // Move speed
+            // Move speed after the walk cap. Reactor troops: no cap; above float max their positions break.
             var mvText = tr.Field("m_MoveSpeed").GetValue<TMP_Text>();
             if (mvText != null && args.moveSpeed > 0)
             {
                 double shown = args.moveSpeed;
-                if (kind == Kind.Reactor)
-                {
-                    if (shown > 3.4028234663852886E+38) Set(mvText, "FF6060", "broken", N(shown), "above float max: troops end at NaN positions");
-                    else Set(mvText, hex, N(shown), null, "no cap");
-                }
-                else if (kind == Kind.Troop)
-                    Set(mvText, hex, N(Math.Min(shown, walkCap)), N(shown), shown > walkCap ? "capped" : null);
+                if (kind == Kind.Reactor && shown > 3.4028234663852886E+38) Set(mvText, "FF6060", "NaN", "BROKEN");
+                else if (kind == Kind.Troop) Set(mvText, hex, N(Math.Min(shown, walkCap)), shown > walkCap ? "MAX" : null);
             }
 
-            // Projectiles (Reactor rays)
+            // Reactor rays: troops alive are capped at 999, shared by every Reactor.
             var prText = tr.Field("m_Projectiles").GetValue<TMP_Text>();
             if (prText != null && kind == Kind.Reactor)
             {
                 int alive = 0;
                 try { alive = Reactor.SpawnedTroops; } catch { }
-                Set(prText, hex, args.projectiles.ToString(), null, "rays; troops alive " + alive + " / 999 (shared cap)");
+                Set(prText, hex, args.projectiles.ToString(), alive + "/999 alive");
             }
         }
 
