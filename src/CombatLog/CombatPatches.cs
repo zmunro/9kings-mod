@@ -124,9 +124,19 @@ namespace NineKingsCombatLog
     internal static class AttackSource
     {
         static readonly System.Collections.Generic.List<Entity> Stack = new System.Collections.Generic.List<Entity>();
+        static readonly System.Collections.Generic.List<string> Tags = new System.Collections.Generic.List<string>();
         public static Entity Current => Stack.Count > 0 ? Stack[Stack.Count - 1] : null;
-        public static void Push(Entity e) => Stack.Add(e);
-        public static void Pop() { if (Stack.Count > 0) Stack.RemoveAt(Stack.Count - 1); }
+        public static string CurrentTag => Tags.Count > 0 ? Tags[Tags.Count - 1] : null;
+        public static void Push(Entity e, string tag = null) { Stack.Add(e); Tags.Add(tag); }
+        public static void Pop() { if (Stack.Count > 0) { Stack.RemoveAt(Stack.Count - 1); Tags.RemoveAt(Tags.Count - 1); } }
+    }
+
+    /// <summary>A dying unit with combustion stacks bursts and hits its own side, with no author: credit whoever applied the combustion.</summary>
+    [HarmonyPatch(typeof(Entity), "RunCombustion")]
+    internal static class P_RunCombustion
+    {
+        static void Prefix(Entity ___m_CombustionAuthor) => AttackSource.Push(___m_CombustionAuthor, "combustion");
+        static Exception Finalizer(Exception __exception) { AttackSource.Pop(); return __exception; }
     }
 
     [HarmonyPatch(typeof(Exploder), nameof(Exploder.TriggerExplosion))]
@@ -151,11 +161,13 @@ namespace NineKingsCombatLog
 
         // Hits in progress (Damage can nest, e.g. explosions), so a death inside a hit knows who dealt it.
         internal static readonly System.Collections.Generic.List<Entity> Authors = new System.Collections.Generic.List<Entity>();
+        internal static readonly System.Collections.Generic.List<string> AuthorTags = new System.Collections.Generic.List<string>();
 
         static void Prefix(Entity __instance, Entity author, out HitState __state)
         {
             // Some attacks (Hourglass blast, Exploder explosion and self-destruct) pass no author: use the attack in progress.
             Authors.Add(author ?? AttackSource.Current);
+            AuthorTags.Add(author == null ? AttackSource.CurrentTag : null);
             __state.Hp = __instance.CurrentHP;
             __state.Coat = __instance.PlayData != null ? __instance.PlayData.steelCoatPower : 0;
             __state.Alive = (__instance._data.flags & (TroopJobFlags.IsAlive | TroopJobFlags.Disposed)) == TroopJobFlags.IsAlive;
@@ -241,6 +253,7 @@ namespace NineKingsCombatLog
         static Exception Finalizer(Exception __exception)
         {
             if (Authors.Count > 0) Authors.RemoveAt(Authors.Count - 1);
+            if (AuthorTags.Count > 0) AuthorTags.RemoveAt(AuthorTags.Count - 1);
             return __exception;
         }
     }
@@ -310,7 +323,9 @@ namespace NineKingsCombatLog
                 if (a != null)
                 {
                     kReactor = Battle.IsReactorTroop(a as Troop);
-                    killer = ReferenceEquals(a, troop) ? "self-destruct:" + a.GetType().Name : a.GetType().Name + (kReactor ? "(reactor)" : "");
+                    string tag = P_EntityDamage.AuthorTags.Count > 0 ? P_EntityDamage.AuthorTags[P_EntityDamage.AuthorTags.Count - 1] : null;
+                    killer = tag != null ? a.GetType().Name + "(" + tag + ")"
+                        : ReferenceEquals(a, troop) ? "self-destruct:" + a.GetType().Name : a.GetType().Name + (kReactor ? "(reactor)" : "");
                     kCard = a.CardScriptable != null ? a.CardScriptable.name : null;
                     kPlot = Snapshot.AreaName(a);
                     kFinite = Snapshot.Finite(a.Position);
@@ -318,7 +333,8 @@ namespace NineKingsCombatLog
                 else
                 {
                     path = CallPath();
-                    killer = viaHit ? "hit:no-author" : "path:" + path;
+                    string tag = P_EntityDamage.AuthorTags.Count > 0 ? P_EntityDamage.AuthorTags[P_EntityDamage.AuthorTags.Count - 1] : null;
+                    killer = viaHit ? (tag != null ? tag + ":unknown-author" : "hit:no-author") : "path:" + path;
                 }
                 if (troop.IsEnemy)
                 {
