@@ -120,6 +120,29 @@ namespace NineKingsCombatLog
         public bool Alive;
     }
 
+    /// <summary>Attacks whose hits carry no author, so kills inside them can still be credited.</summary>
+    internal static class AttackSource
+    {
+        static readonly System.Collections.Generic.List<Entity> Stack = new System.Collections.Generic.List<Entity>();
+        public static Entity Current => Stack.Count > 0 ? Stack[Stack.Count - 1] : null;
+        public static void Push(Entity e) => Stack.Add(e);
+        public static void Pop() { if (Stack.Count > 0) Stack.RemoveAt(Stack.Count - 1); }
+    }
+
+    [HarmonyPatch(typeof(Exploder), nameof(Exploder.TriggerExplosion))]
+    internal static class P_ExploderTrigger
+    {
+        static void Prefix(Entity __instance) => AttackSource.Push(__instance);
+        static Exception Finalizer(Exception __exception) { AttackSource.Pop(); return __exception; }
+    }
+
+    [HarmonyPatch(typeof(Exploder), nameof(Exploder.ExploderAttack))]
+    internal static class P_ExploderAttack
+    {
+        static void Prefix(Entity __instance) => AttackSource.Push(__instance);
+        static Exception Finalizer(Exception __exception) { AttackSource.Pop(); return __exception; }
+    }
+
     /// <summary>Base damage pipeline. Overrides that never call it (Ghost, Sporeling, Building, CastleBase) are counted separately.</summary>
     [HarmonyPatch(typeof(Entity), nameof(Entity.Damage))]
     internal static class P_EntityDamage
@@ -131,7 +154,8 @@ namespace NineKingsCombatLog
 
         static void Prefix(Entity __instance, Entity author, out HitState __state)
         {
-            Authors.Add(author);
+            // Some attacks (Hourglass blast, Exploder explosion and self-destruct) pass no author: use the attack in progress.
+            Authors.Add(author ?? AttackSource.Current);
             __state.Hp = __instance.CurrentHP;
             __state.Coat = __instance.PlayData != null ? __instance.PlayData.steelCoatPower : 0;
             __state.Alive = (__instance._data.flags & (TroopJobFlags.IsAlive | TroopJobFlags.Disposed)) == TroopJobFlags.IsAlive;
@@ -139,6 +163,7 @@ namespace NineKingsCombatLog
 
         static void Postfix(Entity __instance, double damage, bool critical, Entity author, double __result, HitState __state)
         {
+            if (author == null) author = AttackSource.Current;
             try
             {
                 bool enemy = __instance.IsEnemy;
@@ -285,7 +310,7 @@ namespace NineKingsCombatLog
                 if (a != null)
                 {
                     kReactor = Battle.IsReactorTroop(a as Troop);
-                    killer = a.GetType().Name + (kReactor ? "(reactor)" : "");
+                    killer = ReferenceEquals(a, troop) ? "self-destruct:" + a.GetType().Name : a.GetType().Name + (kReactor ? "(reactor)" : "");
                     kCard = a.CardScriptable != null ? a.CardScriptable.name : null;
                     kPlot = Snapshot.AreaName(a);
                     kFinite = Snapshot.Finite(a.Position);
@@ -344,7 +369,7 @@ namespace NineKingsCombatLog
                         if (i >= 0) { name = name.Substring(i + 4).TrimEnd('>'); t = ""; }
                         if (sb.Length > 0) sb.Append('<');
                         sb.Append(t.Length > 0 ? t + "." + name : name);
-                        if (++n >= 5) break;
+                        if (++n >= 8) break;
                     }
                 string key = sb.ToString();
                 if (!PathCache.TryGetValue(key, out var cached)) { PathCache[key] = key; cached = key; }
@@ -425,10 +450,12 @@ namespace NineKingsCombatLog
     [HarmonyPatch(typeof(Hourglass), "Attack")]
     internal static class P_HourglassAttack
     {
-        static void Prefix()
+        static void Prefix(Entity __instance)
         {
             Stats.Sec.HourglassPulses++; Stats.Battle.HourglassPulses++;
+            AttackSource.Push(__instance); // its blast hits carry no author
         }
+        static Exception Finalizer(Exception __exception) { AttackSource.Pop(); return __exception; }
     }
 
     [HarmonyPatch(typeof(CastleBase), nameof(CastleBase.StartCastleAttack))]

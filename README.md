@@ -17,7 +17,7 @@ One JSON object per line (JSONL) in `<game folder>/BepInEx/NineKingsCombatLog/co
 | `sec` | every real second of a battle | fps, longest frame, game speed, window focus, `AlliesAlive`/`EnemiesAlive` counters vs units actually alive, idle units per side, Reactor troops alive, units with impossible (NaN/infinite) positions, units with a walk speed too big for the movement code, x-range of each army, and per-second counts of hits, kills, Steel Coat blocks, Reactor rays/spawns, Hourglass pulses and castle shots |
 | `stalemate_start` / `stalemate_stop` | stalemate begins / ends | battle time and counters |
 | `stalemate_tick` | every tick | how many units the tick hit per side, how many were immune, coat-blocked or unchanged (and their unit classes), HP removed, kills |
-| `death` | each death | unit class, card, side, flags, whether it lowered the alive counter, whether its position was finite; the killer (hit author's class, card, plot, finite position) or, with no hit, the game call path that killed it |
+| `death` | each death | unit class, card, side, flags, whether it lowered the alive counter, whether its position was finite; the killer (hit author's class, card, plot, finite position) or, with no hit, the game call path that killed it. Hourglass blasts and Exploder explosions pass no author, so the logger credits the attack in progress; an Exploder killed by its own blast shows as `self-destruct:Exploder` |
 | `castle_hit` | first 200 hits on a castle per battle, and the killing blow | raw damage, crit, HP before/after, max HP, attacker class, card, plot, side and finite position |
 | `reactor`, `reactor_troop_sample` | battle start, first Reactor spawn | each Reactor's displayed stats (which its troops copy) and the first troop's real combat stats |
 | `base_setup_attack` | wave start | which attack holds each base's single attack slot (castle or Warlord) |
@@ -46,7 +46,7 @@ When a battle ends, the full stats stay on screen as "Last battle", with how and
 
 Hovering a plot shows a redesigned card instead of the game's popup, with the numbers combat actually uses. **F10** switches back to the game's popup (config `Display.RealPopupStats`, key `Keys.RealStatsKey`); hover again to refresh. While you drag a card onto a plot, the game's own popup (with its next-level preview) is shown instead. Display only: nothing in the game changes.
 
-Layout: a header in the king's colour with the card icon, name, unit count and type; the description; a stats table showing each value combat actually uses, with "(MAX)" when it is at its limit; enchantments with stack counts; the level; and a footer with the frame rate, game speed and unit count used for the estimates.
+Layout: a header in the king's colour with the card icon, name, unit count and type; the description; a stats table showing each value combat actually uses, with "(MAX)" when it is at its limit; enchantments (icon, name and stack count, one per row); the level; and a footer with the frame rate, game speed and unit count used for the estimates.
 
 The rules come from the [combat caps write-up](https://github.com/zmunro/9kings/blob/main/docs/combat-caps-technical.md):
 
@@ -87,7 +87,7 @@ sh scripts/install.sh
    "/Users/<you>/Library/Application Support/Steam/steamapps/common/9 Kings/CombatLog.app" %command%
    ```
 
-5. Start the game from Steam. A panel titled "Combat logger 0.7.2" appears on the left, below the gold counter. `BepInEx/LogOutput.log` should contain `9 Kings Combat Logger 0.7.2 loaded`.
+5. Start the game from Steam. A panel titled "Combat logger 0.7.3" appears on the left, below the gold counter. `BepInEx/LogOutput.log` should contain `9 Kings Combat Logger 0.7.3 loaded`.
 
 **Why a launcher app?** Steam on Apple Silicon runs a shell-script launch option under Rosetta (x86_64). Steam opens an app bundle natively, so `CombatLog.app` starts the game as arm64 with BepInEx's Doorstop loader attached. Running natively matters here, because frame rate changes how combat plays out. The approach comes from [rashadnaqeeb/9kings-access](https://github.com/rashadnaqeeb/9kings-access) (MIT).
 

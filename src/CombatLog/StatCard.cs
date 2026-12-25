@@ -113,14 +113,13 @@ namespace NineKingsCombatLog
             _enchSection = NewBox("Ench", body, new RectOffset(14, 14, 2, 8)).gameObject;
             _enchLabel = NewText("EnchLabel", _enchSection.transform, 24, SectionCol, TextAlignmentOptions.MidlineLeft);
             _enchLabel.text = "Enchantments";
-            var enchRow = new GameObject("EnchIcons", typeof(RectTransform));
-            enchRow.transform.SetParent(_enchSection.transform, false);
-            var eh = enchRow.AddComponent<HorizontalLayoutGroup>();
-            eh.spacing = 8;
-            eh.childAlignment = TextAnchor.MiddleLeft;
-            eh.childControlWidth = eh.childControlHeight = false;
-            eh.childForceExpandWidth = false;
-            enchRow.AddComponent<LayoutElement>().preferredHeight = 62;
+            var enchList = new GameObject("EnchList", typeof(RectTransform));
+            enchList.transform.SetParent(_enchSection.transform, false);
+            var ev = enchList.AddComponent<VerticalLayoutGroup>();
+            ev.spacing = 4;
+            ev.childControlWidth = ev.childControlHeight = true;
+            ev.childForceExpandHeight = false;
+            var enchRow = enchList;
             _ench = (RectTransform)enchRow.transform;
 
             Divider(body);
@@ -208,17 +207,24 @@ namespace NineKingsCombatLog
             for (int i = _ench.childCount - 1; i >= 0; i--) Destroy(_ench.GetChild(i).gameObject);
             foreach (var e in m.Enchantments)
             {
-                var slot = NewImage("E", _ench, new Color(1, 1, 1, 0.08f));
-                slot.rectTransform.sizeDelta = new Vector2(60, 60);
-                var ic = NewImage("I", slot.rectTransform, Color.white);
-                ic.sprite = e.Key;
+                var row = new GameObject("E", typeof(RectTransform));
+                row.transform.SetParent(_ench, false);
+                var hl = row.AddComponent<HorizontalLayoutGroup>();
+                hl.spacing = 10;
+                hl.childAlignment = TextAnchor.MiddleLeft;
+                hl.childControlWidth = hl.childControlHeight = true;
+                hl.childForceExpandWidth = false;
+                var ic = NewImage("I", row.transform, Color.white);
+                ic.sprite = e.Icon;
                 ic.preserveAspect = true;
-                var ir = ic.rectTransform;
-                ir.anchorMin = Vector2.zero; ir.anchorMax = Vector2.one; ir.offsetMin = new Vector2(2, 2); ir.offsetMax = new Vector2(-2, -2);
-                var badge = NewText("N", slot.rectTransform, 20, Color.white, TextAlignmentOptions.BottomRight);
-                badge.text = "<mark=#000000C0>" + e.Value + "</mark>";
-                var br = badge.rectTransform;
-                br.anchorMin = Vector2.zero; br.anchorMax = Vector2.one; br.offsetMin = Vector2.zero; br.offsetMax = new Vector2(2, -2);
+                var ile = ic.gameObject.AddComponent<LayoutElement>();
+                ile.preferredWidth = ile.preferredHeight = 40;
+                ic.gameObject.SetActive(e.Icon != null);
+                var name = NewText("N", row.transform, 27, LabelCol, TextAlignmentOptions.MidlineLeft);
+                name.text = e.Name ?? "?";
+                name.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1;
+                var st = NewText("S", row.transform, 27, Color.white, TextAlignmentOptions.MidlineRight);
+                st.text = "<color=#" + hi + ">x" + e.Stacks + "</color>";
             }
             _enchSection.SetActive(m.Enchantments.Count > 0);
 

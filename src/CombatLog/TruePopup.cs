@@ -33,6 +33,8 @@ namespace NineKingsCombatLog
             public Row(string label, string value, string cap = null, bool warn = false) { Label = label; Value = value; Cap = cap; Warn = warn; }
         }
 
+        public sealed class Ench { public Sprite Icon; public string Name; public int Stacks; }
+
         public sealed class Model
         {
             public string Title, TypeLabel, Description, Level, Footer;
@@ -40,7 +42,7 @@ namespace NineKingsCombatLog
             public Sprite Icon;
             public Color Theme, Highlight;
             public readonly List<Row> Rows = new List<Row>();
-            public readonly List<KeyValuePair<Sprite, int>> Enchantments = new List<KeyValuePair<Sprite, int>>();
+            public readonly List<Ench> Enchantments = new List<Ench>();
         }
 
         static double Opt(string name, double fallback)
@@ -206,8 +208,14 @@ namespace NineKingsCombatLog
             try
             {
                 if (args.cards != null)
-                    foreach (var kv in args.cards.KeyValues)
-                        if (kv.Key != null && kv.Value > 0) m.Enchantments.Add(new KeyValuePair<Sprite, int>(kv.Key.Miniature, kv.Value));
+                    foreach (var kv in args.cards.GetValues())
+                        if (kv.Key != null && kv.Value > 0 && kv.Key.ShowTerrainPopup)
+                        {
+                            string name = null;
+                            try { name = kv.Key.ItemName; } catch { }
+                            if (string.IsNullOrEmpty(name)) name = kv.Key.ItemNameString ?? kv.Key.name;
+                            m.Enchantments.Add(new Ench { Icon = kv.Key.ItemSprite, Name = name, Stacks = kv.Value });
+                        }
             }
             catch { }
 
