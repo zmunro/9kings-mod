@@ -477,10 +477,12 @@ namespace NineKingsCombatLog
     [HarmonyPatch(typeof(CastleBase), nameof(CastleBase.StartCastleAttack))]
     internal static class P_CastleAttack
     {
-        static void Prefix()
+        static void Prefix(CastleBase __instance)
         {
             Stats.Sec.CastleFires++; Stats.Battle.CastleFires++;
+            AttackSource.Push(__instance); // castle shots carry no author
         }
+        static Exception Finalizer(Exception __exception) { AttackSource.Pop(); return __exception; }
     }
 
     [HarmonyPatch(typeof(WarlordManager), "Attack")]

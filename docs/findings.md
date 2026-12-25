@@ -131,3 +131,12 @@ A castle-proof stall: the remaining enemies themselves had non-finite positions.
 - All 140 were "Ballista_Enemy" (class `Balista`) at about 1.04e8 HP, falling 2% per stalemate tick. Kills: none from units or the castle.
 - How enemies catch it: `GetNearestHelper_Search` (Burst, strict `<`) can't select a target that is already NaN. But a Ballista can pick a Reactor troop in the first frames, while it is still finite, and keep it as `m_AttackEntity`. The target then goes NaN, and the Ballista moving toward it goes NaN too.
 - No castle can end this. Stronghold towers (`StrongholdTower.SetAttackEntity` → `GetNearestEnemy`) skip NaN units. The Palace's area blast would land at a NaN point and `OverlapCollider` hits nothing. Only stalemate ticks finish it: from 1.04e8 HP, about 770 more ticks.
+
+## Hourglass attack timing (measured, logger 0.7.5)
+
+From `hg_attack` lines in one run (battles 7–12, mostly 3x speed, attack delay 7.1–9.5 s, about 28 fps):
+
+- **Gap between attacks:** 14 gaps measured, 2.04–2.33 times the attack delay (mean about 2.16). This matches the scheduler's two advances per attack, each of delay plus 0–20% random (expected mean 2.2, range 2.0–2.4). Hits per game second ≈ 1 / (2.2 × delay).
+- **First attack:** fires on the first update of the battle (0.1–0.15 s in) because the scheduled time is left over from the previous battle. In every battle it hit nothing; the first useful blast is the second, about 2.2 delays later.
+- **Catch-up:** attackCount was always 1 (no frames missed at these delays).
+- **Late game, previous run:** whole waves died in one frame 0.27–0.35 s in, which fits a first attack at about 0.1 s plus 2.2 × (1/9 s) ≈ 0.24 s at the 9-per-second floor. Not yet measured directly at the floor.
