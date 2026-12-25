@@ -46,7 +46,7 @@ Between battles it shows a summary of the last battle.
 
 Hovering a plot shows a redesigned card instead of the game's popup, with the numbers combat actually uses. **F10** switches back to the game's popup (config `Display.RealPopupStats`, key `Keys.RealStatsKey`); hover again to refresh. While you drag a card onto a plot, the game's own popup (with its next-level preview) is shown instead. Display only: nothing in the game changes.
 
-Layout: a header in the king's colour with the card icon, name, unit count and type; the description; a stats table showing each value combat actually uses; enchantments with stack counts; the level; and a footer with the frame rate, game speed and unit count used for the estimates.
+Layout: a header in the king's colour with the card icon, name, unit count and type; the description; a stats table showing each value combat actually uses, with "(MAX)" when it is at its limit; enchantments with stack counts; the level; and a footer with the frame rate, game speed and unit count used for the estimates.
 
 The rules come from the [combat caps write-up](https://github.com/zmunro/9kings/blob/main/docs/combat-caps-technical.md):
 
